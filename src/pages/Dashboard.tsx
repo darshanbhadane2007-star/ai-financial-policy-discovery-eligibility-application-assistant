@@ -10,7 +10,7 @@ export function Dashboard() {
   const { activeCase, loading } = useCase();
   const navigate = useNavigate();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const images = ['/images/hero1.jpeg', '/images/hero2.jpeg'];
+  const images = ['/images/hero1.jpeg', '/images/hero2.jpeg', '/images/hero3.jpeg', '/images/hero4.jpeg'];
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -20,8 +20,6 @@ export function Dashboard() {
   }, []);
 
   if (loading || !activeCase) return <DashboardSkeleton />;
-
-  const userState = sessionStorage.getItem('user_state');
 
   const evals = activeCase.evaluations;
   const count = (d: Decision) => evals.filter((e) => e.decision === d).length;
@@ -40,6 +38,13 @@ export function Dashboard() {
     { label: 'Needs review', value: review, icon: 'alert', tone: 'review' },
     { label: 'Not eligible', value: notEligible, icon: 'x-circle', tone: 'fail' },
   ];
+
+  const decisions = [
+    { label: 'Eligible', count: eligible, tone: 'pass' as const, color: '#34d399' },
+    { label: 'Needs review', count: review, tone: 'review' as const, color: '#fbbf24' },
+    { label: 'Not eligible', count: notEligible, tone: 'fail' as const, color: '#f87171' },
+  ];
+  const decisionTotal = decisions.reduce((a, d) => a + d.count, 0);
 
   const categories = [
     { label: 'Business & Entrepreneurship', icon: 'scale' },
@@ -84,11 +89,8 @@ export function Dashboard() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-black">
             <Icon name="shield" size={13} /> Verified government schemes
           </span>
-          <h1 className="mt-4 max-w-2xl text-black">
-            {userState ? `Find government schemes in ${userState}` : "Find government schemes you're eligible for"}
-          </h1>
+          <h1 className="mt-4 max-w-2xl text-black">Find government schemes you're eligible for</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-black/80">
-            {userState ? `Showing schemes localized to ${userState} alongside national benefits. ` : ""}
             Upload your documents once. We match you against verified scheme rules and explain every decision with full evidence — no guesswork.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -151,9 +153,9 @@ export function Dashboard() {
       </Card>
 
       {/* Stats grid */}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 lg:grid-cols-4">
         {stats.map((s) => (
-          <Card key={s.label} className="p-4">
+          <Card key={s.label} className="p-4 lg:col-span-1">
             <div className="flex items-center justify-between">
               <span className={cx('flex h-9 w-9 items-center justify-center rounded-[8px]',
                 s.tone === 'brand' && 'bg-brand-050 text-brand',
@@ -168,6 +170,7 @@ export function Dashboard() {
             <p className="text-sm text-muted">{s.label}</p>
           </Card>
         ))}
+        <DecisionDonut decisions={decisions} total={decisionTotal} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -250,10 +253,90 @@ function DashboardSkeleton() {
     <div>
       <Skeleton className="mb-6 h-9 w-72" />
       <Skeleton className="mb-6 h-24 w-full" />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
+        <Skeleton className="h-40 lg:col-span-1" />
       </div>
       <Skeleton className="h-64 w-full" />
     </div>
+  );
+}
+
+function DecisionDonut({
+  decisions,
+  total,
+}: {
+  decisions: { label: string; count: number; color: string }[];
+  total: number;
+}) {
+  const radius = 56;
+  const strokeWidth = 14;
+  const center = 64;
+  const circumference = 2 * Math.PI * radius;
+
+  return (
+    <Card className="p-4 lg:col-span-1">
+      <h4 className="mb-3 font-display text-sm font-semibold text-ink">Decision breakdown</h4>
+      <div className="relative flex h-64 w-full items-center justify-center">
+        <svg viewBox="0 0 128 128" className="w-64 h-64">
+          {total > 0
+            ? decisions
+                .filter((d) => d.count > 0)
+                .map((d, i) => {
+                  const startAngle = decisions
+                    .slice(0, i)
+                    .filter((x) => x.count > 0)
+                    .reduce((a, x) => a + (x.count / total) * 360, 0);
+                  const endAngle = startAngle + (d.count / total) * 360;
+                  const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+
+                  const startRad = (startAngle - 90) * (Math.PI / 180);
+                  const endRad = (endAngle - 90) * (Math.PI / 180);
+
+                  const x1 = center + radius * Math.cos(startRad);
+                  const y1 = center + radius * Math.sin(startRad);
+                  const x2 = center + radius * Math.cos(endRad);
+                  const y2 = center + radius * Math.sin(endRad);
+
+                  return (
+                    <path
+                      key={d.label}
+                      d={`M${center} ${center - radius} A${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`}
+                      stroke={d.color}
+                      strokeWidth={strokeWidth}
+                      fill="none"
+                      strokeLinecap="round"
+                    />
+                  );
+                })
+            : (
+              <circle
+                cx={center}
+                cy={center}
+                r={radius}
+                stroke="#e5e7eb"
+                strokeWidth={strokeWidth}
+                fill="none"
+              />
+            )}
+        </svg>
+        <div className="absolute text-center">
+          <p className="font-display text-2xl font-bold text-ink">{total}</p>
+          <p className="text-xs text-muted">total</p>
+        </div>
+      </div>
+      <ul className="mt-4 grid grid-cols-3 gap-2">
+        {decisions.map((d) => (
+          <li key={d.label} className="flex items-center gap-1.5 text-sm">
+            <span
+              className="flex h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: d.color }}
+            />
+            <span className="text-ink-700">{d.label}</span>
+            <span className="ml-auto font-semibold text-ink">{d.count}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

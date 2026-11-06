@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: schemeguide-api
+    env: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.2
+      - key: ALLOWED_ORIGINS
+        value: http://localhost:5173,http://localhost:8443,http://localhost:3000,*

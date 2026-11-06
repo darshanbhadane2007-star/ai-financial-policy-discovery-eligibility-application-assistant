@@ -50,13 +50,13 @@ export function SignInCard() {
     setIsLoading(true);
     setTimeout(() => {
       setIsLoading(false);
-      navigate('/onboarding');
+      navigate('/dashboard');
     }, 1400);
   };
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const images = ['/images/hero1.jpeg', '/images/hero2.jpeg'];
+  const images = ['/images/hero1.jpeg', '/images/hero2.jpeg', '/images/hero3.jpeg', '/images/hero4.jpeg'];
 
   useEffect(() => {
     const timer = setInterval(() => {

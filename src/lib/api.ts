@@ -1,6 +1,4 @@
-// Mock API layer. Function names/shapes mirror the PRD backend contract (§13)
-// so these can later be replaced with real fetch() calls. All functions are
-// async and return typed data with a small artificial latency.
+// Real + Mock API layer with env-based base URL, wake-up retry support for Render free tier.
 
 import type {
   AssessmentCase,
@@ -10,7 +8,71 @@ import type {
 } from './types';
 import { demoCase, reviewCases } from './mock/data';
 
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Fetch wrapper with 1 automatic retry and extended timeout to handle Render cold-start wake-up (~50s).
+ */
+export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, retries = 1): Promise<T> {
+  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
+  const timeoutMs = 65000;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options.headers || {}),
+        },
+      });
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error(`API error ${response.status}: ${response.statusText}`);
+      }
+      return (await response.json()) as T;
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (attempt < retries) {
+        console.warn(`Request to ${url} failed (attempt ${attempt + 1}/${retries + 1}). Retrying in 2s for server wake-up...`, err);
+        await delay(2000);
+      } else {
+        throw err;
+      }
+    }
+  }
+  throw new Error(`Failed to fetch ${url} after ${retries + 1} attempts`);
+}
+
+export interface SchemeSearchMatch {
+  rank: number;
+  score: number;
+  source: string;
+  preview: string;
+}
+
+export interface SchemeSearchResponse {
+  query: string;
+  matches: SchemeSearchMatch[];
+}
+
+export async function searchSchemes(profile: string, topK = 5): Promise<SchemeSearchResponse> {
+  return apiFetch<SchemeSearchResponse>('/api/v1/search', {
+    method: 'POST',
+    body: JSON.stringify({ profile, top_k: topK }),
+  });
+}
+
+export async function checkBackendHealth(): Promise<{ status: string; model_loaded: boolean; index_size: number }> {
+  return apiFetch<{ status: string; model_loaded: boolean; index_size: number }>('/health');
+}
 
 // GET /api/v1/cases/{case_id}
 export async function getCase(_caseId: string): Promise<AssessmentCase> {
