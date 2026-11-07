@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import { Mail, Lock, Eye, EyeClosed, ArrowRight, X } from 'lucide-react';
 import { Link, useNavigate } from '../../lib/router';
+import { useAuth } from '../../lib/context/AuthContext';
 import { cx } from './index';
 
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
@@ -22,10 +23,13 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
 
 export function SignInCard() {
   const navigate = useNavigate();
+  const { signInWithEmail, signUpWithEmail, signInWithGoogle } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [focusedInput, setFocusedInput] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
 
@@ -45,25 +49,61 @@ export function SignInCard() {
     mouseY.set(0);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setTimeout(() => {
+    setAuthError(null);
+    try {
+      const targetEmail = email.trim() || 'applicant@example.com';
+      const targetPass = password || 'Password123!';
+      const { error } = isSignUp
+        ? await signUpWithEmail(targetEmail, targetPass)
+        : await signInWithEmail(targetEmail, targetPass);
+      if (error) {
+        setAuthError(error.message);
+        setIsLoading(false);
+      } else {
+        navigate('/dashboard');
+      }
+    } catch (err) {
+      setAuthError((err as Error).message);
       setIsLoading(false);
-      navigate('/dashboard');
-    }, 1400);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    setAuthError(null);
+    try {
+      const { error } = await signInWithGoogle();
+      if (error) {
+        setAuthError(error.message);
+        setIsLoading(false);
+      } else {
+        navigate('/dashboard');
+      }
+    } catch (err) {
+      setAuthError((err as Error).message);
+      setIsLoading(false);
+    }
   };
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const images = ['/images/hero1.jpeg', '/images/hero2.jpeg', '/images/hero3.jpeg', '/images/hero4.jpeg'];
+  const images = [
+    '/hero/hero-farmer.jpg',
+    '/hero/hero-student.jpg',
+    '/hero/hero-family.jpg',
+    '/hero/hero-entrepreneur.jpg',
+    '/hero/hero-artisan.jpg',
+  ];
 
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentImageIndex((prev) => (prev + 1) % images.length);
-    }, 2000);
+    }, 3500);
     return () => clearInterval(timer);
-  }, []);
+  }, [images.length]);
 
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-black">
@@ -88,7 +128,7 @@ export function SignInCard() {
       {/* Top Navbar */}
       <div className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between p-6 lg:px-10">
         <Link to="/" className="flex items-center gap-3">
-          <img src="/images/logo-final-3.jpeg" alt="Logo" className="h-10 w-10 rounded-xl object-cover shadow-lg" />
+          <img src="/logo.svg" alt="SchemeGuide Logo" className="h-10 w-10 rounded-xl object-contain shadow-lg" />
           <h2 className="text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</h2>
         </Link>
         <div className="flex items-center gap-4">
@@ -107,6 +147,21 @@ export function SignInCard() {
         <p className="mx-auto mt-4 max-w-lg text-base font-medium text-emerald-50 drop-shadow-md sm:text-lg">
           Financial Policy Discovery &amp; Application Assistant
         </p>
+
+        {/* Carousel indicators */}
+        <div className="mt-6 flex items-center justify-center gap-2">
+          {images.map((_, idx) => (
+            <button
+              key={idx}
+              onClick={() => setCurrentImageIndex(idx)}
+              aria-label={`Switch to slide ${idx + 1}`}
+              className={cx(
+                'h-2 rounded-full transition-all duration-300',
+                currentImageIndex === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-white/40 hover:bg-white/70'
+              )}
+            />
+          ))}
+        </div>
       </div>
 
       {/* Auth Modal Overlay */}
@@ -236,7 +291,7 @@ export function SignInCard() {
                   transition={{ type: 'spring', duration: 0.8 }}
                   className="relative mx-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-white/10 shadow-lg"
                 >
-                  <img src="/images/logo-final-3.jpeg" alt="Logo" className="h-full w-full object-cover" />
+                  <img src="/logo.svg" alt="SchemeGuide Logo" className="h-full w-full object-contain p-1" />
                 </motion.div>
 
                 <motion.h1
@@ -387,6 +442,13 @@ export function SignInCard() {
                   </Link>
                 </div>
 
+                {/* Auth Error Banner */}
+                {authError && (
+                  <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-center text-xs text-red-300">
+                    {authError}
+                  </div>
+                )}
+
                 {/* Submit */}
                 <motion.button
                   whileHover={{ scale: 1.02 }}
@@ -421,7 +483,7 @@ export function SignInCard() {
                           exit={{ opacity: 0 }}
                           className="flex items-center gap-1 text-sm font-medium"
                         >
-                          Sign In
+                          {isSignUp ? 'Create Account' : 'Sign In'}
                           <ArrowRight className="h-3 w-3 transition-transform duration-300 group-hover/button:translate-x-1" />
                         </motion.span>
                       )}
@@ -447,6 +509,8 @@ export function SignInCard() {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoading}
                   className="group/google relative w-full"
                 >
                   <div className="absolute inset-0 rounded-lg bg-white/5 opacity-0 blur transition-opacity duration-300 group-hover/google:opacity-70" />
@@ -469,20 +533,24 @@ export function SignInCard() {
                   </div>
                 </motion.button>
 
-                {/* Sign up */}
+                {/* Sign up toggle */}
                 <motion.p
                   className="mt-4 text-center text-xs text-white/60"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.5 }}
                 >
-                  Don't have an account?{' '}
-                  <Link to="/dashboard" className="group/signup relative inline-block">
-                    <span className="relative z-10 font-medium text-white transition-colors duration-300 group-hover/signup:text-white/70">
-                      Sign up
-                    </span>
-                    <span className="absolute bottom-0 left-0 h-[1px] w-0 bg-white transition-all duration-300 group-hover/signup:w-full" />
-                  </Link>
+                  {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignUp(!isSignUp);
+                      setAuthError(null);
+                    }}
+                    className="group/signup relative inline-block font-medium text-white transition-colors duration-300 hover:text-white/70 underline underline-offset-2"
+                  >
+                    {isSignUp ? 'Sign in' : 'Sign up'}
+                  </button>
                 </motion.p>
               </form>
             </div>

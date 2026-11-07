@@ -1,6 +1,6 @@
-# Training and synthetic data generation requirements
-scikit-learn==1.9.1
-pandas==3.1.1
-pypdf==6.21.4
+# Offline training and indexing requirements (not needed in production API)
+fastembed==0.9.1
+faiss-cpu==1.15.1
 ftfy==6.3.1
-joblib==1.6.0
+pypdf==6.21.4
+pandas==3.1.1

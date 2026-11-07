@@ -127,3 +127,4 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
         missing_info=missing_info,
         source=scheme.get("source_file", "unknown")
     )
+

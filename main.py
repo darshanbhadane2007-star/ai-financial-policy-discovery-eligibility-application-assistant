@@ -1,117 +1,72 @@
-import os
-import pickle
-import re
-import json
+import os, pickle, re, json
 from contextlib import asynccontextmanager
-from typing import Any, List, Optional
-import faiss
-import ftfy
+
 import joblib
 import numpy as np
-import pandas as pd
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
 
 from rules.engine import UserProfile, SchemeEligibilityResult, evaluate_scheme_eligibility
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-INDEX_PATH = os.path.join(BASE_DIR, "schemes.index")
-TEXTS_PATH = os.path.join(BASE_DIR, "schemes.pkl")
 SCHEMES_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes.json")
 EXTRACTED_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes_extracted.json")
-CLF_PATH = os.path.join(BASE_DIR, "clf.joblib")
-MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
-# In-memory storage for lifespan loading
-resources: dict[str, Any] = {
-    "model": None,
-    "index": None,
-    "docs": None,
-    "schemes": None,
-    "guides": {},
-    "clf": None,
+STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",
+          "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
+          "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland",
+          "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+          "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu", "Ladakh"]
+EXPAND = {
+    "farmer": "agriculture crop kisan cultivation land", "farming": "agriculture crop kisan land",
+    "student": "scholarship education students", "woman": "women girl mahila",
+    "women": "women girl mahila", "widow": "widow pension",
+    "senior": "old age pension senior citizen", "disabled": "disability divyang pension",
+    "business": "loan entrepreneur startup msme", "house": "housing home awas",
 }
+state = {"vec": None, "mat": None, "docs": None, "low": None, "schemes": [], "guides": {}}
+resources = state  # backwards-compatible alias for tests and modules
 
-def clean_query_text(text: str) -> str:
-    if not text:
-        return ""
-    fixed = ftfy.fix_text(text)
-    return re.sub(r"\s+", " ", fixed).strip()
-
-def load_embedding_model():
-    from fastembed import TextEmbedding
-    import onnxruntime as ort
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 1
-    opts.inter_op_num_threads = 1
-    opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-    opts.enable_cpu_mem_arena = False
-    opts.enable_mem_pattern = False
-    return TextEmbedding(MODEL_NAME, session_options=opts)
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Check essential files
-    if not (os.path.exists(INDEX_PATH) and os.path.exists(TEXTS_PATH) and os.path.exists(SCHEMES_JSON_PATH)):
-        print("Warning: Essential ML or rule files missing. Endpoints will return 503.")
-    else:
-        try:
-            print("Loading FastEmbed model, FAISS IndexFlatIP (MMAP), schemes, and classifier...")
-            resources["model"] = load_embedding_model()
-            resources["index"] = faiss.read_index(INDEX_PATH, faiss.IO_FLAG_MMAP)
-            with open(TEXTS_PATH, "rb") as f:
-                resources["docs"] = pickle.load(f)
+async def lifespan(app):
+    try:
+        print("Loading TF-IDF model and scheme documents...")
+        state["vec"], state["mat"] = joblib.load("tfidf.joblib")
+        with open("schemes.pkl", "rb") as f:
+            state["docs"] = pickle.load(f)
+        state["low"] = [d["text"].lower() for d in state["docs"]]
+
+        if os.path.exists(SCHEMES_JSON_PATH):
             with open(SCHEMES_JSON_PATH, "r", encoding="utf-8") as f:
-                resources["schemes"] = json.load(f)
-            if os.path.exists(EXTRACTED_JSON_PATH):
-                with open(EXTRACTED_JSON_PATH, "r", encoding="utf-8") as f:
-                    extracted_list = json.load(f)
-                    resources["guides"] = {item["id"]: item for item in extracted_list}
-            if os.path.exists(CLF_PATH):
-                resources["clf"] = joblib.load(CLF_PATH)
-            print(f"Server ready. Loaded {resources['index'].ntotal} vectors and {len(resources['schemes'])} scheme rules.")
-        except Exception as e:
-            print(f"Error loading resources: {e}")
+                state["schemes"] = json.load(f)
+        if os.path.exists(EXTRACTED_JSON_PATH):
+            with open(EXTRACTED_JSON_PATH, "r", encoding="utf-8") as f:
+                extracted_list = json.load(f)
+                state["guides"] = {item["id"]: item for item in extracted_list}
+
+        print(f"Server ready. Loaded {len(state['docs'])} documents and {len(state['schemes'])} scheme rules.")
+    except Exception as e:
+        print("Failed to load search data:", e)
     yield
-    resources.clear()
 
-app = FastAPI(
-    title="SchemeGuide AI Discovery API",
-    version="1.0.0",
-    lifespan=lifespan,
-)
 
-# CORS configuration: reads ALLOWED_ORIGINS (comma-separated, no wildcard)
-allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8443,http://localhost:3000")
-allowed_origins = [orig.strip() for orig in allowed_origins_env.split(",") if orig.strip() and orig.strip() != "*"]
+app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
+origins = [o.strip().rstrip("/") for o in
+           os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ["http://localhost:5173"],
+                   allow_methods=["GET", "POST"], allow_headers=["*"])
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins if allowed_origins else ["http://localhost:5173", "http://localhost:8443", "http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
-)
-
-class HealthResponse(BaseModel):
-    status: str
-    model_loaded: bool
-    index_size: int
 
 class SearchRequest(BaseModel):
-    profile: str = Field(..., min_length=3, max_length=1000, description="User query profile")
-    top_k: Optional[int] = Field(default=5, ge=1, le=20)
+    profile: str = Field(min_length=3, max_length=1000)
 
-class SchemeMatch(BaseModel):
-    rank: int
-    score: float
-    source: str
-    preview: str
-
-class SearchResponse(BaseModel):
-    query: str
-    matches: List[SchemeMatch]
+class EligibilityResponse(BaseModel):
+    profile: UserProfile
+    ml_any_eligible_probability: Optional[float] = None
+    results: List[SchemeEligibilityResult]
 
 class SchemeGuideResponse(BaseModel):
     scheme_id: str
@@ -121,139 +76,92 @@ class SchemeGuideResponse(BaseModel):
     required_documents: str
     application_steps: str
 
-class EligibilityResponse(BaseModel):
-    profile: UserProfile
-    ml_any_eligible_probability: Optional[float] = None
-    results: List[SchemeEligibilityResult]
 
-@app.get("/health", response_model=HealthResponse)
-def get_health():
-    model_loaded = resources["model"] is not None and resources["index"] is not None
-    index_size = resources["index"].ntotal if resources["index"] is not None else 0
-    return {
-        "status": "ok" if model_loaded else "degraded",
-        "model_loaded": model_loaded,
-        "index_size": index_size,
-    }
+@app.get("/health")
+def health():
+    docs = state["docs"]
+    return {"status": "ok", "model_loaded": docs is not None,
+            "index_size": len(docs) if docs else 0}
 
-@app.post("/api/v1/search", response_model=SearchResponse)
-def search_schemes(request: SearchRequest):
-    if resources["model"] is None or resources["index"] is None or resources["docs"] is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="ML search index is not available. Please ensure model training is completed.",
-        )
 
-    model = resources["model"]
-    index: faiss.Index = resources["index"]
-    docs: list = resources["docs"]
-
-    clean_q = clean_query_text(request.profile)
-    # FastEmbed query_embed for BGE search queries
-    emb_generator = model.query_embed(clean_q)
-    query_emb = np.array(list(emb_generator), dtype="float32")
-    faiss.normalize_L2(query_emb)
-
-    search_k = min(request.top_k * 4, index.ntotal)
-    distances, indices = index.search(query_emb, search_k)
-
-    matches: List[SchemeMatch] = []
-    seen_sources = set()
-
-    for dist, idx in zip(distances[0], indices[0]):
-        if idx < 0 or idx >= len(docs):
-            continue
-        doc = docs[idx]
-        src = doc.get("source", "unknown")
-        if src in seen_sources:
-            continue
-        seen_sources.add(src)
-        
-        preview = doc.get("text", "")[:350]
-        matches.append(
-            SchemeMatch(
-                rank=len(matches) + 1,
-                score=float(round(dist, 4)),
-                source=src,
-                preview=preview,
-            )
-        )
-        if len(matches) >= request.top_k:
+@app.post("/api/v1/search")
+def search(req: SearchRequest):
+    if state["docs"] is None or state["vec"] is None:
+        raise HTTPException(503, "Search data not loaded")
+    ql = req.profile.lower()
+    words = set(re.findall(r"[a-z]+", ql))
+    extra = " ".join(v for k, v in EXPAND.items() if k in words)
+    q = state["vec"].transform([f"{req.profile} {extra}"])
+    scores = (state["mat"] @ q.T).toarray().ravel()
+    for s in STATES:  # shortcut: only boosts, so central schemes still appear; upgrade to filters if needed
+        if s.lower() in ql:
+            pat = re.compile(rf"\b{re.escape(s.lower())}\b")
+            mask = np.fromiter((bool(pat.search(t)) for t in state["low"]),
+                               dtype=bool, count=len(state["low"]))
+            scores = scores * np.where(mask, 2.0, 1.0)
+    matches, seen = [], set()
+    for i in scores.argsort()[::-1]:
+        if scores[i] <= 0 or len(matches) == 5:
             break
+        d = state["docs"][i]
+        if d["source"] in seen:
+            continue
+        seen.add(d["source"])
+        matches.append({"rank": len(matches) + 1, "score": round(float(scores[i]), 4),
+                        "source": d["source"], "preview": d["text"][:400]})
+    return {"query": req.profile, "matches": matches}
 
-    return SearchResponse(query=request.profile.strip(), matches=matches)
 
 @app.post("/api/v1/eligibility", response_model=EligibilityResponse)
 def check_eligibility(profile: UserProfile):
-    if resources["schemes"] is None:
+    if not state["schemes"]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Scheme rules database not available.",
         )
 
-    # ML probability prediction
-    ml_prob = None
-    if resources["clf"] is not None:
-        try:
-            row = pd.DataFrame([{
-                "age": profile.age or 35,
-                "annual_income": profile.annual_income or 300000,
-                "state": profile.state or "Other",
-                "gender": profile.gender or "Other",
-                "category": profile.category or "Other",
-                "occupation": profile.occupation or "Other"
-            }])
-            probs = resources["clf"].predict_proba(row)[0]
-            ml_prob = float(round(probs[1], 4))
-        except Exception as e:
-            print("Classifier prediction warning:", e)
-
     results = []
-    for s in resources["schemes"]:
+    for s in state["schemes"]:
         res = evaluate_scheme_eligibility(s, profile)
-        if ml_prob is not None:
-            res.ml_probability = ml_prob
         results.append(res)
 
-    # Sort results: eligible first, then unknown, then not_eligible
     status_order = {"eligible": 0, "unknown": 1, "not_eligible": 2}
     results.sort(key=lambda r: status_order.get(r.status, 3))
 
     return EligibilityResponse(
         profile=profile,
-        ml_any_eligible_probability=ml_prob,
-        results=results
+        ml_any_eligible_probability=None,
+        results=results,
     )
+
 
 @app.get("/api/v1/schemes/{scheme_id}/guide", response_model=SchemeGuideResponse)
 def get_scheme_guide(scheme_id: str):
-    if not resources["schemes"]:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Scheme guides database not available.",
+    guides = state.get("guides", {})
+    if scheme_id in guides:
+        guide = guides[scheme_id]
+        return SchemeGuideResponse(
+            scheme_id=guide["id"],
+            scheme_name=guide.get("name", "Unknown Scheme"),
+            source_file=guide.get("source_file", "unknown"),
+            official_link=guide.get("official_link", "not stated in source"),
+            required_documents=guide.get("required_documents", "not stated in source"),
+            application_steps=guide.get("application_steps", "not stated in source"),
         )
 
-    matched_scheme = next((s for s in resources["schemes"] if s["id"] == scheme_id), None)
-    if not matched_scheme:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Scheme with ID '{scheme_id}' not found.",
+    schemes = state.get("schemes", [])
+    matched = next((s for s in schemes if s["id"] == scheme_id), None)
+    if matched:
+        return SchemeGuideResponse(
+            scheme_id=matched["id"],
+            scheme_name=matched.get("name", "Unknown Scheme"),
+            source_file=matched.get("source_file", "unknown"),
+            official_link=matched.get("official_link") or "not stated in source",
+            required_documents="not stated in source",
+            application_steps="not stated in source",
         )
 
-    guide_info = resources["guides"].get(scheme_id, {})
-    docs_text = guide_info.get("documents_text") or "not stated in source"
-    app_text = guide_info.get("application_text") or "not stated in source"
-    official_link = matched_scheme.get("official_link") or guide_info.get("official_link") or "not stated in source"
-
-    return SchemeGuideResponse(
-        scheme_id=scheme_id,
-        scheme_name=matched_scheme["name"],
-        source_file=matched_scheme["source_file"],
-        official_link=official_link,
-        required_documents=docs_text,
-        application_steps=app_text
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Scheme with ID '{scheme_id}' not found.",
     )
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=False)

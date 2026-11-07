@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect width="48" height="48" rx="12" fill="url(#sg-grad)" />
+  <path d="M24 10L13 16V25C13 32 17.7 38.5 24 40C30.3 38.5 35 32 35 25V16L24 10Z" fill="white" fill-opacity="0.15" stroke="white" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M24 16L18 20V26C18 30.5 20.6 34.6 24 35.8C27.4 34.6 30 30.5 30 26V20L24 16Z" fill="url(#inner-grad)" />
+  <path d="M22 25.5L24 27.5L28 22.5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <defs>
+    <linearGradient id="sg-grad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#059669" />
+      <stop offset="1" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="inner-grad" x1="18" y1="16" x2="30" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#10B981" />
+      <stop offset="1" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+</svg>
+

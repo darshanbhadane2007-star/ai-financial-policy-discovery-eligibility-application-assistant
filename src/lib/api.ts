@@ -103,10 +103,10 @@ export interface SchemeGuideResponse {
   application_steps: string;
 }
 
-export async function searchSchemes(profile: string, topK = 5, onWakingUp?: () => void): Promise<SchemeSearchResponse> {
+export async function searchSchemes(profile: string, onWakingUp?: () => void): Promise<SchemeSearchResponse> {
   return apiFetch<SchemeSearchResponse>('/api/v1/search', {
     method: 'POST',
-    body: JSON.stringify({ profile, top_k: topK }),
+    body: JSON.stringify({ profile }),
     onWakingUp,
   });
 }

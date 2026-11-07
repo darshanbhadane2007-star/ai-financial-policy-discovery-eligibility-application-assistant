@@ -2,7 +2,10 @@ node_modules/
 dist/
 build/
 .cache/
-.env*
+.env
+.env.local
+.env.*.local
+!.env.example
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
@@ -34,3 +37,25 @@ __pycache__/
 dump_*.py
 parse_*.py
 synthetic_profiles.json
+
+# Local JDK
+*oracleJdk*
+*jdk*
+
+.vercel
+.vercel_python_packages/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Local agent skill installations
+server/.agents/

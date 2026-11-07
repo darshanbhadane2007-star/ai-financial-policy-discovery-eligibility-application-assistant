@@ -11,14 +11,46 @@ export function Dashboard() {
   const { activeCase, loading } = useCase();
   const navigate = useNavigate();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const images = ['/images/hero1.jpeg', '/images/hero2.jpeg', '/images/hero3.jpeg', '/images/hero4.jpeg'];
+  const [isPaused, setIsPaused] = useState(false);
+
+  const heroSlides = [
+    {
+      image: '/hero/hero-farmer.jpg',
+      category: 'Agriculture & Rural',
+      tag: 'Farmers & Cultivation',
+    },
+    {
+      image: '/hero/hero-student.jpg',
+      category: 'Education & Learning',
+      tag: 'Students & Scholarships',
+    },
+    {
+      image: '/hero/hero-family.jpg',
+      category: 'Housing & Welfare',
+      tag: 'Family & Social Security',
+    },
+    {
+      image: '/hero/hero-entrepreneur.jpg',
+      category: 'Business & MSME',
+      tag: 'Entrepreneurs & Startups',
+    },
+    {
+      image: '/hero/hero-artisan.jpg',
+      category: 'Women & Artisans',
+      tag: 'Self-Help Groups & Crafts',
+    },
+  ];
 
   useEffect(() => {
+    if (isPaused) return;
     const timer = setInterval(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % images.length);
-    }, 3000);
+      setCurrentImageIndex((prev) => (prev + 1) % heroSlides.length);
+    }, 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isPaused, heroSlides.length]);
+
+  const nextSlide = () => setCurrentImageIndex((prev) => (prev + 1) % heroSlides.length);
+  const prevSlide = () => setCurrentImageIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
 
   if (loading || !activeCase) return <DashboardSkeleton />;
 
@@ -58,38 +90,46 @@ export function Dashboard() {
 
   return (
     <div className="fp-fade-in">
-      {/* myScheme-style hero band */}
-      <div className="relative mb-6 flex min-h-[340px] items-center overflow-hidden rounded-[var(--radius)] shadow-[var(--shadow-lift)]">
-        
+      {/* Interactive Hero Carousel */}
+      <div 
+        className="group relative mb-6 flex min-h-[360px] items-center overflow-hidden rounded-[var(--radius)] shadow-[var(--shadow-lift)]"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+      >
         {/* Full Image Background Carousel */}
         <div className="absolute inset-0 z-0 bg-white">
           <AnimatePresence mode="popLayout">
             <motion.img
               key={currentImageIndex}
-              src={images[currentImageIndex]}
+              src={heroSlides[currentImageIndex].image}
               initial={{ opacity: 0, scale: 1.05 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 1.5, ease: 'easeInOut' }}
+              transition={{ duration: 1.2, ease: 'easeInOut' }}
               className="absolute inset-0 h-full w-full object-cover object-center lg:object-right"
-              alt="Dashboard background"
+              alt={heroSlides[currentImageIndex].headline}
             />
           </AnimatePresence>
-          {/* Custom gradient ensures the right side is 100% untouched and HD, completely removing the whitish wash */}
-          <div className="absolute inset-0 bg-white/70 lg:hidden" />
+          {/* Gradient overlay for readability without washing out the photo */}
+          <div className="absolute inset-0 bg-white/75 lg:hidden" />
           <div 
             className="absolute inset-0 hidden lg:block" 
             style={{ 
-              background: 'linear-gradient(to right, #ffffff 0%, #ffffff 45%, rgba(255,255,255,0.85) 55%, rgba(255,255,255,0) 75%)' 
+              background: 'linear-gradient(to right, #ffffff 0%, #ffffff 42%, rgba(255,255,255,0.85) 55%, rgba(255,255,255,0) 75%)' 
             }}
           />
         </div>
 
         {/* Text Content */}
         <div className="relative z-10 w-full px-6 py-10 sm:px-10 lg:w-7/12">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-black">
-            <Icon name="shield" size={13} /> Verified government schemes
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-black">
+              <Icon name="shield" size={13} /> Verified Citizen Assistance
+            </span>
+            <span className="inline-flex items-center rounded-full bg-brand-050 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+              {heroSlides[currentImageIndex].category}
+            </span>
+          </div>
           <h1 className="mt-4 max-w-2xl text-black">Find government schemes you're eligible for</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-black/80">
             Upload your documents once. We match you against verified scheme rules and explain every decision with full evidence — no guesswork.
@@ -107,6 +147,42 @@ export function Dashboard() {
             >
               Browse matched schemes <Icon name="arrow" size={15} />
             </Link>
+          </div>
+        </div>
+
+        {/* Carousel Controls: Arrows & Indicators */}
+        <div className="absolute bottom-4 right-6 z-20 flex items-center gap-3">
+          {/* Dot Indicators */}
+          <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 backdrop-blur-md">
+            {heroSlides.map((s, idx) => (
+              <button
+                key={idx}
+                onClick={() => setCurrentImageIndex(idx)}
+                aria-label={`Go to slide ${idx + 1}`}
+                className={cx(
+                  'h-2 rounded-full transition-all duration-300',
+                  currentImageIndex === idx ? 'w-6 bg-white' : 'w-2 bg-white/40 hover:bg-white/70'
+                )}
+              />
+            ))}
+          </div>
+
+          {/* Navigation Arrows */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={prevSlide}
+              aria-label="Previous slide"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/70"
+            >
+              <span className="text-sm font-bold">‹</span>
+            </button>
+            <button
+              onClick={nextSlide}
+              aria-label="Next slide"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/70"
+            >
+              <span className="text-sm font-bold">›</span>
+            </button>
           </div>
         </div>
       </div>

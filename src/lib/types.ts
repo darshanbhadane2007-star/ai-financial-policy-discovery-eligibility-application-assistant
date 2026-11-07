@@ -171,3 +171,94 @@ export interface AssessmentCase {
   schemes: Scheme[];
   evaluations: SchemeEvaluation[];
 }
+
+// ---------------------------------------------------------------------------
+// Payment & Application Types (Service Assistance Fee)
+// ---------------------------------------------------------------------------
+
+export type ApplicationStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'QUOTED'
+  | 'PAYMENT_PENDING'
+  | 'PAID'
+  | 'PROCESSING'
+  | 'GOVERNMENT_SUBMITTED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type QuoteStatus = 'ISSUED' | 'APPROVED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
+
+export type PaymentStatus = 'CREATED' | 'AUTHORIZED' | 'CAPTURED' | 'FAILED' | 'REFUNDED';
+
+export interface QuoteItem {
+  description: string;
+  amountPaise: number;
+  category: 'VERIFICATION' | 'FILING' | 'EXPEDITED' | 'CONSULTATION' | 'TAX';
+}
+
+export interface CustomerApplication {
+  id: string;
+  userId: string;
+  schemeId: string;
+  caseId?: string;
+  applicationStatus: ApplicationStatus;
+  serviceRequired: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceQuote {
+  id: string;
+  applicationId: string;
+  userId: string;
+  items: QuoteItem[];
+  subtotalPaise: number;
+  taxPaise: number;
+  totalPaise: number;
+  currency: string;
+  status: QuoteStatus;
+  approvedAt?: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  applicationId: string;
+  quoteId: string;
+  userId: string;
+  gateway: string;
+  razorpayOrderId: string;
+  razorpayPaymentId?: string;
+  amountPaise: number;
+  currency: string;
+  status: PaymentStatus;
+  paymentMethod?: string;
+  verifiedAt?: string;
+  capturedAt?: string;
+  failureReason?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentReceipt {
+  paymentId: string;
+  orderId: string;
+  razorpayPaymentId: string;
+  amountPaise: number;
+  amountInr: string;
+  currency: string;
+  paymentStatus: PaymentStatus;
+  applicationStatus: ApplicationStatus;
+  schemeId: string;
+  schemeName?: string;
+  paidAt: string;
+  customerName?: string;
+  customerEmail?: string;
+  items: QuoteItem[];
+  subtotalInr: string;
+  taxInr: string;
+  totalInr: string;
+  legalDisclaimer: string;
+}

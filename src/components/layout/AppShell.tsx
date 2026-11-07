@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from '../../lib/router';
 import { useCase } from '../../lib/context/CaseContext';
+import { useAuth } from '../../lib/context/AuthContext';
 import { Icon, cx } from '../ui';
 import { DecisionBadge } from '../domain/decision';
 import type { Decision } from '../../lib/types';
@@ -17,14 +18,14 @@ const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home' },
   { to: '/assessment/case-2025-0417/schemes', label: 'Schemes', icon: 'layers' },
   { to: '/reviews', label: 'Needs review', icon: 'flag', badge: 1 },
-  { to: '/history', label: 'History', icon: 'clock' },
+  { to: '/payment/history', label: 'Payments', icon: 'fileText' },
   { to: '/settings', label: 'Settings', icon: 'gear' },
 ];
 
 export function Wordmark({ compact }: { compact?: boolean }) {
   return (
     <Link to="/dashboard" className="flex items-center gap-2.5">
-      <img src="/images/logo-final-3.jpeg" alt="Logo" className="h-8 w-8 rounded-[8px] object-cover shadow-[var(--shadow-card)]" />
+      <img src="/logo.svg" alt="SchemeGuide Logo" className="h-8 w-8 rounded-[8px] object-contain shadow-[var(--shadow-card)]" />
       {!compact && (
         <span className="leading-tight">
           <span className="block font-display text-[15px] font-bold text-ink">SchemeGuide</span>
@@ -111,6 +112,24 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+
+  const userDisplayName =
+    user?.user_metadata?.full_name ||
+    user?.email?.split('@')[0] ||
+    'Applicant';
+
+  const userInitials = userDisplayName
+    .split(' ')
+    .map((n: string) => n[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/');
+  };
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-[color:var(--color-surface)]/85 px-4 backdrop-blur sm:px-6 lg:px-8">
       <button onClick={onMenu} className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken lg:hidden" aria-label="Open menu">
@@ -200,10 +219,19 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           <Icon name="bell" />
         </button>
         <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-050 text-xs font-semibold text-accent">AR</span>
-          <span className="hidden text-sm font-medium text-ink sm:inline">Ananya R.</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-050 text-xs font-semibold text-accent">
+            {userInitials}
+          </span>
+          <span className="hidden text-sm font-medium text-ink sm:inline">
+            {userDisplayName}
+          </span>
         </div>
-        <button onClick={() => navigate('/')} className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken" aria-label="Sign out" title="Sign out">
+        <button
+          onClick={handleSignOut}
+          className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken"
+          aria-label="Sign out"
+          title="Sign out"
+        >
           <Icon name="logout" />
         </button>
       </div>

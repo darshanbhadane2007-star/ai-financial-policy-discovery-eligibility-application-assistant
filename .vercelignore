@@ -1,0 +1,16 @@
+# Virtual environment & backend files
+.venv/
+data/
+server/
+tests/
+rules/
+*.joblib
+*.pkl
+*.index
+*.py
+requirements*.txt
+pytest.ini
+.claude/
+get-shit-done/
+*.md
+

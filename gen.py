@@ -45,3 +45,4 @@ with open("synthetic_profiles.json", "w", encoding="utf-8") as f:
 print(f"Generated {len(profiles)} synthetic profiles.")
 eligible_count = sum(p["any_eligible"] for p in profiles)
 print(f"Profiles eligible for at least one scheme: {eligible_count} / {len(profiles)} ({eligible_count/len(profiles)*100:.1f}%)")
+

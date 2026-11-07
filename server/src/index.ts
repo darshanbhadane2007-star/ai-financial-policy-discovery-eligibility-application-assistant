@@ -5,10 +5,16 @@ import cors from 'cors';
 import { pool, closePool } from './db';
 
 import { getCase, listCases, getEvaluation, listReviews, makeJob, tickJob, currency } from './api';
+import { paymentRouter, handleWebhookRoute } from './payments/payment.routes';
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL || '*' }));
+
+// Webhook route MUST receive raw body for HMAC cryptographic verification
+app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json' }), handleWebhookRoute);
+
 app.use(express.json());
+app.use('/api/v1', paymentRouter);
 
 // ---------------------------------------------------------------------------
 // Health check

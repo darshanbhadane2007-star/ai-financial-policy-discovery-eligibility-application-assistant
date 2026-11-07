@@ -56,7 +56,7 @@ export function AiDiscoveryAssistant() {
     setSearchWaking(false);
     setSearchError(null);
     try {
-      const res = await searchSchemes(searchQuery, 5, () => setSearchWaking(true));
+      const res = await searchSchemes(searchQuery, () => setSearchWaking(true));
       setSearchResults(res.matches);
     } catch (err: any) {
       setSearchError(err.message || 'Failed to search schemes.');
@@ -236,7 +236,7 @@ export function AiDiscoveryAssistant() {
 
           {eligWaking && (
             <Alert tone="info" className="mb-4">
-              Render server cold-start in progress (~50s). Retrying automatically, please wait...
+              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
             </Alert>
           )}
 
@@ -319,7 +319,7 @@ export function AiDiscoveryAssistant() {
 
           {searchWaking && (
             <Alert tone="info" className="mb-4">
-              Render server cold-start in progress (~50s). Retrying automatically, please wait...
+              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
             </Alert>
           )}
 
@@ -340,7 +340,7 @@ export function AiDiscoveryAssistant() {
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-brand">Rank #{m.rank} • Source: {m.source}</span>
                       <span className="rounded bg-surface-sunken px-2 py-0.5 font-mono text-[11px] text-muted">
-                        Cosine Score: {m.score}
+                        Similarity: {m.score} (higher is better)
                       </span>
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-ink-700">{m.preview}...</p>
@@ -379,7 +379,7 @@ export function AiDiscoveryAssistant() {
 
           {guideWaking && (
             <Alert tone="info" className="mb-4">
-              Render server cold-start in progress (~50s). Retrying automatically, please wait...
+              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
             </Alert>
           )}
 

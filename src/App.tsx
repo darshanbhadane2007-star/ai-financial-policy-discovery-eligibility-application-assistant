@@ -1,4 +1,5 @@
 import { RouterProvider, Routes, useNavigate } from './lib/router';
+import { AuthProvider } from './lib/context/AuthContext';
 import { CaseProvider } from './lib/context/CaseContext';
 import { AppShell } from './components/layout/AppShell';
 import { ToastProvider, Icon, Button } from './components/ui';
@@ -9,6 +10,7 @@ import { SchemeResults } from './pages/SchemeResults';
 import { SchemeDetail } from './pages/SchemeDetail';
 import { Reviews } from './pages/Reviews';
 import { Guidance } from './pages/Guidance';
+import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
 
 function Shell404() {
   const navigate = useNavigate();
@@ -36,6 +38,7 @@ const SHELL_ROUTES = [
   { path: '/assessment/:id/schemes/:sid', element: <SchemeDetail /> },
   { path: '/assessment/:id/guidance', element: <Guidance /> },
   { path: '/reviews', element: <Reviews /> },
+  { path: '/payment/history', element: <PaymentHistoryPage /> },
 ];
 
 function AuthedApp() {
@@ -50,12 +53,14 @@ export default function App() {
   return (
     <RouterProvider>
       <ToastProvider>
-        <CaseProvider>
-          <Routes
-            routes={[{ path: '/', element: <SignInCard /> }]}
-            fallback={<AuthedApp />}
-          />
-        </CaseProvider>
+        <AuthProvider>
+          <CaseProvider>
+            <Routes
+              routes={[{ path: '/', element: <SignInCard /> }]}
+              fallback={<AuthedApp />}
+            />
+          </CaseProvider>
+        </AuthProvider>
       </ToastProvider>
     </RouterProvider>
   );

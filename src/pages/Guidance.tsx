@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { useCase } from '../lib/context/CaseContext';
 import { Link, useNavigate } from '../lib/router';
 import { PageHeader } from '../components/layout/AppShell';
 import { Alert, Badge, Button, Card, Icon, Skeleton, cx } from '../components/ui';
 import { DecisionBadge, DOC_META } from '../components/domain/decision';
 import type { Decision, RequiredDocument } from '../lib/types';
+import { ServicePaymentModal } from '../components/payment/ServicePaymentModal';
 
 export function Guidance() {
   const { activeCase, loading } = useCase();
   const navigate = useNavigate();
+  const [paymentTarget, setPaymentTarget] = useState<{ schemeId: string; schemeName: string } | null>(null);
 
   if (loading || !activeCase) {
     return (
@@ -79,11 +82,20 @@ export function Guidance() {
                   </div>
                   <p className="mt-0.5 text-sm text-muted">{scheme.ministry}</p>
                 </div>
-                <a href={scheme.applicationUrl} target="_blank" rel="noreferrer">
-                  <Button variant="secondary" size="sm">
-                    <Icon name="link" size={14} /> Official portal
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => setPaymentTarget({ schemeId: scheme.schemeId, schemeName: scheme.name })}
+                    className="gap-1.5"
+                  >
+                    <Icon name="check" size={14} /> Get Application Assistance
                   </Button>
-                </a>
+                  <a href={scheme.applicationUrl} target="_blank" rel="noreferrer">
+                    <Button variant="secondary" size="sm">
+                      <Icon name="link" size={14} /> Official portal
+                    </Button>
+                  </a>
+                </div>
               </div>
 
               <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
@@ -178,6 +190,15 @@ export function Guidance() {
             </Card>
           )}
         </div>
+      )}
+
+      {paymentTarget && (
+        <ServicePaymentModal
+          schemeId={paymentTarget.schemeId}
+          schemeName={paymentTarget.schemeName}
+          caseId={activeCase.caseId}
+          onClose={() => setPaymentTarget(null)}
+        />
       )}
     </div>
   );

@@ -141,4 +141,71 @@ export const reviewCases = pgTable('review_cases', {
   history: jsonb('history').notNull().default([$json`[]`]),
 });
 
+// ---------------------------------------------------------------------------
+// Customer Applications (Service fee assistance for government schemes)
+// ---------------------------------------------------------------------------
+export const customerApplications = pgTable('customer_applications', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  schemeId: text('scheme_id').references(() => schemes.schemeId).notNull(),
+  caseId: text('case_id').references(() => assessmentCases.caseId),
+  applicationStatus: text('application_status').notNull().default('DRAFT'),
+  serviceRequired: text('service_required').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Service Quotes (Itemized quotations in integer paise)
+// ---------------------------------------------------------------------------
+export const serviceQuotes = pgTable('service_quotes', {
+  id: text('id').primaryKey(),
+  applicationId: text('application_id').references(() => customerApplications.id).notNull(),
+  userId: text('user_id').notNull(),
+  items: jsonb('items').notNull(), // [{ description: string, amountPaise: number, category: string }]
+  subtotalPaise: integer('subtotal_paise').notNull(),
+  taxPaise: integer('tax_paise').notNull().default(0),
+  totalPaise: integer('total_paise').notNull(),
+  currency: text('currency').notNull().default('INR'),
+  status: text('status').notNull().default('ISSUED'), // 'ISSUED' | 'APPROVED' | 'PAID' | 'EXPIRED' | 'CANCELLED'
+  approvedAt: timestamp('approved_at'),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Payments (Razorpay payment transactions)
+// ---------------------------------------------------------------------------
+export const payments = pgTable('payments', {
+  id: text('id').primaryKey(),
+  applicationId: text('application_id').references(() => customerApplications.id).notNull(),
+  quoteId: text('quote_id').references(() => serviceQuotes.id).notNull(),
+  userId: text('user_id').notNull(),
+  gateway: text('gateway').notNull().default('RAZORPAY'),
+  razorpayOrderId: text('razorpay_order_id').notNull().unique(),
+  razorpayPaymentId: text('razorpay_payment_id').unique(),
+  amountPaise: integer('amount_paise').notNull(),
+  currency: text('currency').notNull().default('INR'),
+  status: text('status').notNull().default('CREATED'), // 'CREATED' | 'AUTHORIZED' | 'CAPTURED' | 'FAILED' | 'REFUNDED'
+  paymentMethod: text('payment_method'),
+  verifiedAt: timestamp('verified_at'),
+  capturedAt: timestamp('captured_at'),
+  failureReason: text('failure_reason'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Payment Webhook Events (Idempotent webhook tracking)
+// ---------------------------------------------------------------------------
+export const paymentWebhookEvents = pgTable('payment_webhook_events', {
+  id: text('id').primaryKey(),
+  eventId: text('event_id').notNull().unique(),
+  eventType: text('event_type').notNull(),
+  payload: jsonb('payload').notNull(),
+  processingStatus: text('processing_status').notNull().default('PENDING'),
+  receivedAt: timestamp('received_at').notNull().defaultNow(),
+  processedAt: timestamp('processed_at'),
+});
+
 // Currency helper (inline function, not a column)

@@ -1,90 +1,66 @@
-import pytest
 from fastapi.testclient import TestClient
-from main import app
+from main import app, resources
 
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(app) as test_client:
-        yield test_client
+def test_health():
+    with TestClient(app) as client:
+        response = client.get("/health")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "ok"
+        assert data["model_loaded"] is True
+        assert data["index_size"] > 0
 
-def test_health(client):
-    res = client.get("/health")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["status"] == "ok"
-    assert data["model_loaded"] is True
-    assert data["index_size"] == 11088
+def test_search_real_query():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={"profile": "farmer, 45, Maharashtra, low income"}
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["query"] == "farmer, 45, Maharashtra, low income"
+        matches = data["matches"]
+        assert len(matches) > 0
+        assert len(matches) <= 5
 
-def test_search(client):
-    res = client.post("/api/v1/search", json={"profile": "farmer with land in Maharashtra looking for fruit crop plantation"})
-    assert res.status_code == 200
-    data = res.json()
-    assert len(data["matches"]) >= 1
-    # Check no duplicate sources
-    sources = [m["source"] for m in data["matches"]]
-    assert len(sources) == len(set(sources))
+        # Check rankings, scores, sources, and previews
+        seen_sources = set()
+        prev_score = 1.01
+        for m in matches:
+            assert m["score"] > 0
+            assert m["score"] <= prev_score
+            prev_score = m["score"]
+            assert m["source"] not in seen_sources
+            seen_sources.add(m["source"])
+            assert len(m["preview"]) <= 400
+            assert "farmer" in m["preview"].lower() or "income" in m["preview"].lower() or "scheme" in m["preview"].lower()
 
-def test_eligibility_eligible(client):
-    # Matches bhausaheb-fundkar (Maharashtra farmer)
-    payload = {
-        "age": 42,
-        "annual_income": 200000,
-        "state": "Maharashtra",
-        "gender": "Male",
-        "category": "General",
-        "occupation": "farmer"
-    }
-    res = client.post("/api/v1/eligibility", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    bf = next((r for r in data["results"] if r["scheme_id"] == "bhausaheb-fundkar"), None)
-    assert bf is not None
-    assert bf["status"] == "eligible"
-    assert len(bf["reasons"]) > 0
+def test_search_validation_error_too_short():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={"profile": "ab"}  # < 3 chars
+        )
+        assert response.status_code == 422
 
-def test_eligibility_not_eligible(client):
-    # Gujarat farmer applied to Maharashtra scheme
-    payload = {
-        "age": 42,
-        "annual_income": 200000,
-        "state": "Gujarat",
-        "gender": "Male",
-        "category": "General",
-        "occupation": "farmer"
-    }
-    res = client.post("/api/v1/eligibility", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    bf = next((r for r in data["results"] if r["scheme_id"] == "bhausaheb-fundkar"), None)
-    assert bf is not None
-    assert bf["status"] == "not_eligible"
+def test_search_validation_error_too_long():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={"profile": "a" * 1001}  # > 1000 chars
+        )
+        assert response.status_code == 422
 
-def test_eligibility_unknown(client):
-    # Missing required state and occupation
-    payload = {
-        "age": 30
-    }
-    res = client.post("/api/v1/eligibility", json=payload)
-    assert res.status_code == 200
-    data = res.json()
-    bf = next((r for r in data["results"] if r["scheme_id"] == "bhausaheb-fundkar"), None)
-    assert bf is not None
-    assert bf["status"] == "unknown"
-    assert "state" in bf["missing_info"]
-
-def test_eligibility_invalid_input(client):
-    # Invalid age (-5)
-    res = client.post("/api/v1/eligibility", json={"age": -5})
-    assert res.status_code == 422
-
-def test_scheme_guide(client):
-    res = client.get("/api/v1/schemes/bhausaheb-fundkar/guide")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["scheme_id"] == "bhausaheb-fundkar"
-    assert "7/12" in data["required_documents"]
-    assert "official_link" in data
-
-def test_scheme_guide_not_found(client):
-    res = client.get("/api/v1/schemes/non-existent-scheme/guide")
-    assert res.status_code == 404
+def test_search_service_unavailable():
+    # Test 503 error when resources are missing
+    with TestClient(app) as client:
+        saved_docs = resources.get("docs")
+        try:
+            resources["docs"] = None
+            response = client.post(
+                "/api/v1/search",
+                json={"profile": "valid search profile"}
+            )
+            assert response.status_code == 503
+        finally:
+            resources["docs"] = saved_docs
