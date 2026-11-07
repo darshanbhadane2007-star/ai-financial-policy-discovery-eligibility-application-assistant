@@ -1,0 +1,322 @@
+[
+  {
+    "id": "aaby",
+    "name": "Aam Aadmi Bima Yojana",
+    "source_file": "aaby.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": 18,
+      "max_age": 59,
+      "max_annual_income": 100000,
+      "states": null,
+      "gender": null,
+      "category": null,
+      "occupation": "unorganized workers, landless agricultural labourers, rural artisans, fishermen, weavers, handicraft artisans",
+      "other": "Household below poverty line (BPL) or marginally above poverty line"
+    }
+  },
+  {
+    "id": "aaas-assam",
+    "name": "Atal Amrit Abhiyan Scheme",
+    "source_file": "aaas-assam.pdf",
+    "official_link": "https://nhm.assam.gov.in/schemes/detail/atal-amrit-abhiyan-0",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": 500000,
+      "states": ["Assam"],
+      "gender": null,
+      "category": null,
+      "occupation": null,
+      "other": "Permanent resident of Assam; possession of ration card under NFSA"
+    }
+  },
+  {
+    "id": "aabcs",
+    "name": "Annal Ambedkar Business Champions Scheme",
+    "source_file": "aabcs.pdf",
+    "official_link": "https://msmeonline.tn.gov.in/aabcs/index.php",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Tamil Nadu"],
+      "gender": null,
+      "category": ["SC", "ST"],
+      "occupation": "entrepreneur",
+      "other": "Enterprises 100% owned by SC/ST entrepreneurs"
+    }
+  },
+  {
+    "id": "aag",
+    "name": "Aponar Apon Ghar",
+    "source_file": "aag.pdf",
+    "official_link": "https://finance.assam.gov.in/sites/default/files/INTEREST%20SUBVENTION%20SCHEME%20FOR%20HOUSING%20LOAN%20FOR%20REGULAR%20STATE%20GOVERNMENT%20EMPLOYEES%20UNDER%20APUN%20GHAR%2C%20FILENO.%20FM.45.2016.157%2C%20DTD.21.03.2017_1.PDF",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": 2000000,
+      "states": ["Assam"],
+      "gender": null,
+      "category": null,
+      "occupation": null,
+      "other": "Permanent resident of Assam taking housing loan above Rs 5,00,000"
+    }
+  },
+  {
+    "id": "aan",
+    "name": "Assam Arogya Nidhi Scheme",
+    "source_file": "aan.pdf",
+    "official_link": "https://nhm.assam.gov.in/schemes/assam-arogya-nidhi",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": 500000,
+      "states": ["Assam"],
+      "gender": null,
+      "category": null,
+      "occupation": null,
+      "other": "Ordinarily resident of Assam; non-government employee or pensioner"
+    }
+  },
+  {
+    "id": "abhb",
+    "name": "Aapki Beti Hamari Beti",
+    "source_file": "abhb.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": 0,
+      "max_age": 18,
+      "max_annual_income": null,
+      "states": ["Haryana"],
+      "gender": "Female",
+      "category": null,
+      "occupation": null,
+      "other": "Girl child born on or after 22 Jan 2015; SC family first girl child or BPL family first girl child or any family second girl child"
+    }
+  },
+  {
+    "id": "absy",
+    "name": "Aaws Bhatta Sahayata Yojana",
+    "source_file": "absy.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": 600000,
+      "states": ["Madhya Pradesh"],
+      "gender": null,
+      "category": ["SC"],
+      "occupation": "student",
+      "other": "Regular student in government or recognized college not admitted to govt hostel"
+    }
+  },
+  {
+    "id": "abvky",
+    "name": "Atal Beemit Vyakti Kalyan Yojana",
+    "source_file": "abvky.pdf",
+    "official_link": "https://esic.gov.in/",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": null,
+      "gender": null,
+      "category": null,
+      "occupation": "unemployed insured worker",
+      "other": "Insured Person under ESI scheme unemployed with min 2 years insurable employment and 78 days contribution in 3 preceding periods"
+    }
+  },
+  {
+    "id": "acandabc",
+    "name": "Agri-Clinics And Agri-Business Centres Scheme",
+    "source_file": "acandabc.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": 18,
+      "max_age": 60,
+      "max_annual_income": null,
+      "states": null,
+      "gender": null,
+      "category": null,
+      "occupation": "agriculture graduate / diploma holder / entrepreneur",
+      "other": "Graduate in agriculture and allied subjects or diploma in agriculture"
+    }
+  },
+  {
+    "id": "bhausaheb-fundkar",
+    "name": "Bhausaheb Fundkar Falbag Lagvad Scheme",
+    "source_file": "bhausaheb-fundkar-horticulture-plantataion-scheme.pdf",
+    "official_link": "https://mahadbt.maharashtra.gov.in/Application",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Maharashtra"],
+      "gender": null,
+      "category": null,
+      "occupation": "farmer",
+      "other": "Permanent resident of Maharashtra with 7/12 certificate and 8-A certificate"
+    }
+  },
+  {
+    "id": "faspalscf",
+    "name": "Financial Assistance Scheme for Purchase of Agricultural Land to Scheduled Caste Farmers",
+    "source_file": "faspalscf.pdf",
+    "official_link": "https://esamajkalyan.gujarat.gov.in/",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": 600000,
+      "states": ["Gujarat"],
+      "gender": null,
+      "category": ["SC"],
+      "occupation": "agricultural labourer",
+      "other": "Native of Gujarat, agricultural labourer able to purchase land"
+    }
+  },
+  {
+    "id": "cm-sky",
+    "name": "Chief Minister's Shasakt Kisan Yojana",
+    "source_file": "cm-sky.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Arunachal Pradesh"],
+      "gender": null,
+      "category": null,
+      "occupation": "farmer",
+      "other": "Permanent resident of Arunachal Pradesh progressive farmer of any area/field"
+    }
+  },
+  {
+    "id": "cnkgs",
+    "name": "Cluster Nutritional Kitchen Garden Scheme",
+    "source_file": "cnkgs.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Arunachal Pradesh"],
+      "gender": null,
+      "category": null,
+      "occupation": "marginal farmer",
+      "other": "Permanent resident of Arunachal Pradesh possessing residential proof (ration card/electricity bill/driving license)"
+    }
+  },
+  {
+    "id": "dsr",
+    "name": "Drip Sanyantr",
+    "source_file": "dsr.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Rajasthan"],
+      "gender": null,
+      "category": null,
+      "occupation": "farmer",
+      "other": "Native of Rajasthan with at least 0.2 hectares of irrigated cultivable land"
+    }
+  },
+  {
+    "id": "dr",
+    "name": "Diggy",
+    "source_file": "dr.pdf",
+    "official_link": "https://rajkisan.rajasthan.gov.in/Rajkisanweb/Home",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Rajasthan"],
+      "gender": null,
+      "category": null,
+      "occupation": "farmer",
+      "other": "Native of Rajasthan having at least 0.5 hectares of irrigated agricultural land"
+    }
+  },
+  {
+    "id": "cklpr",
+    "name": "Chhatraon Ke Liye Protsahan Rashi",
+    "source_file": "cklpr.pdf",
+    "official_link": "https://ssoapps.rajasthan.gov.in/imsupy/Introduction.aspx",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Rajasthan"],
+      "gender": "Female",
+      "category": null,
+      "occupation": "student",
+      "other": "Native of Rajasthan girl student studying in recognized schools, colleges, or universities"
+    }
+  },
+  {
+    "id": "a2ks",
+    "name": "Access To Knowledge For Technology Development And Dissemination (A2K+) - Studies",
+    "source_file": "a2ks.pdf",
+    "official_link": "http://dsir.gov.in/#files/12plan/a2k/a2ks.html",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": null,
+      "gender": null,
+      "category": null,
+      "occupation": "industry association / research institution",
+      "other": "Sectoral industry associations, export promotion councils, chambers of commerce, or national R&D/SIRO institutions recognized by DSIR"
+    }
+  },
+  {
+    "id": "aamgsiscs",
+    "name": "Award of Adhoc Merit Grant (Special Incentive) to Scheduled Caste Students",
+    "source_file": "aamgsiscs.pdf",
+    "official_link": "https://scholarships.gov.in/",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": null,
+      "states": ["Puducherry"],
+      "gender": null,
+      "category": ["SC"],
+      "occupation": "student",
+      "other": "Permanent resident of Puducherry for not less than 5 years who secured 65% and above marks in 10th Standard/SSLC"
+    }
+  },
+  {
+    "id": "aas",
+    "name": "Ashraya Adhar Scheme",
+    "source_file": "aas.pdf",
+    "official_link": null,
+    "criteria": {
+      "min_age": null,
+      "max_age": 55,
+      "max_annual_income": null,
+      "states": ["Goa"],
+      "gender": null,
+      "category": ["ST"],
+      "occupation": null,
+      "other": "Belonging to Scheduled Tribe Community and having owned or mundcarial house in Goa"
+    }
+  },
+  {
+    "id": "aay-goa",
+    "name": "Atal Asra Yojana",
+    "source_file": "aay-goa.pdf",
+    "official_link": "https://www.goa.gov.in/wp-content/uploads/2022/05/Citizen-Charter-2022-tribal-welfare.pdf",
+    "criteria": {
+      "min_age": null,
+      "max_age": null,
+      "max_annual_income": 300000,
+      "states": ["Goa"],
+      "gender": null,
+      "category": ["ST"],
+      "occupation": null,
+      "other": "Individual from Scheduled Tribes community of State of Goa"
+    }
+  }
+]

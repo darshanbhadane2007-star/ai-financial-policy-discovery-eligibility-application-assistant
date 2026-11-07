@@ -4,6 +4,7 @@ import { useCase } from '../lib/context/CaseContext';
 import { Link, useNavigate } from '../lib/router';
 import { Button, Card, Icon, Skeleton, cx } from '../components/ui';
 import { DecisionBadge, DOC_META } from '../components/domain/decision';
+import { AiDiscoveryAssistant } from '../components/domain/AiDiscoveryAssistant';
 import type { Decision } from '../lib/types';
 
 export function Dashboard() {
@@ -151,6 +152,9 @@ export function Dashboard() {
           </Link>
         </div>
       </Card>
+
+      {/* Live AI Discovery Assistant with Semantic Search, Eligibility Rules Engine & Application Guide */}
+      <AiDiscoveryAssistant />
 
       {/* Stats grid */}
       <div className="mb-6 grid gap-4 lg:grid-cols-4">

@@ -1,4 +1,4 @@
-// Real + Mock API layer with env-based base URL, wake-up retry support for Render free tier.
+// Real + Mock API layer with env-based base URL, cold-start wake-up retry support for Render free tier.
 
 import type {
   AssessmentCase,
@@ -12,12 +12,17 @@ export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface ApiFetchOptions extends RequestInit {
+  onWakingUp?: () => void;
+}
+
 /**
- * Fetch wrapper with 1 automatic retry and extended timeout to handle Render cold-start wake-up (~50s).
+ * Fetch wrapper with automatic retry and callback for Render cold-start wake-up (~50s).
  */
-export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, retries = 1): Promise<T> {
+export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {}, retries = 1): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
   const timeoutMs = 65000;
+  const { onWakingUp, ...fetchOptions } = options;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     const controller = new AbortController();
@@ -25,11 +30,11 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, r
 
     try {
       const response = await fetch(url, {
-        ...options,
+        ...fetchOptions,
         signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
-          ...(options.headers || {}),
+          ...(fetchOptions.headers || {}),
         },
       });
       clearTimeout(timeoutId);
@@ -41,8 +46,9 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, r
     } catch (err) {
       clearTimeout(timeoutId);
       if (attempt < retries) {
-        console.warn(`Request to ${url} failed (attempt ${attempt + 1}/${retries + 1}). Retrying in 2s for server wake-up...`, err);
-        await delay(2000);
+        if (onWakingUp) onWakingUp();
+        console.warn(`Server waking up at ${url}... Retrying in 3s`);
+        await delay(3000);
       } else {
         throw err;
       }
@@ -63,10 +69,59 @@ export interface SchemeSearchResponse {
   matches: SchemeSearchMatch[];
 }
 
-export async function searchSchemes(profile: string, topK = 5): Promise<SchemeSearchResponse> {
+export interface UserEligibilityRequest {
+  age?: number | null;
+  annual_income?: number | null;
+  state?: string | null;
+  gender?: string | null;
+  category?: string | null;
+  occupation?: string | null;
+}
+
+export interface SchemeEligibilityResult {
+  scheme_id: string;
+  scheme_name: string;
+  status: 'eligible' | 'not_eligible' | 'unknown';
+  reasons: string[];
+  missing_info: string[];
+  source: string;
+  ml_probability?: number | null;
+}
+
+export interface EligibilityResponse {
+  profile: UserEligibilityRequest;
+  ml_any_eligible_probability?: number | null;
+  results: SchemeEligibilityResult[];
+}
+
+export interface SchemeGuideResponse {
+  scheme_id: string;
+  scheme_name: string;
+  source_file: string;
+  official_link: string;
+  required_documents: string;
+  application_steps: string;
+}
+
+export async function searchSchemes(profile: string, topK = 5, onWakingUp?: () => void): Promise<SchemeSearchResponse> {
   return apiFetch<SchemeSearchResponse>('/api/v1/search', {
     method: 'POST',
     body: JSON.stringify({ profile, top_k: topK }),
+    onWakingUp,
+  });
+}
+
+export async function checkEligibility(profile: UserEligibilityRequest, onWakingUp?: () => void): Promise<EligibilityResponse> {
+  return apiFetch<EligibilityResponse>('/api/v1/eligibility', {
+    method: 'POST',
+    body: JSON.stringify(profile),
+    onWakingUp,
+  });
+}
+
+export async function getSchemeGuide(schemeId: string, onWakingUp?: () => void): Promise<SchemeGuideResponse> {
+  return apiFetch<SchemeGuideResponse>(`/api/v1/schemes/${encodeURIComponent(schemeId)}/guide`, {
+    onWakingUp,
   });
 }
 
@@ -80,7 +135,7 @@ export async function getCase(_caseId: string): Promise<AssessmentCase> {
   return demoCase;
 }
 
-// GET /api/v1/cases  (dashboard + history)
+// GET /api/v1/cases
 export async function listCases(): Promise<AssessmentCase[]> {
   await delay(220);
   return [demoCase];
@@ -98,7 +153,7 @@ export async function listReviews(): Promise<ReviewCase[]> {
   return reviewCases;
 }
 
-// GET /api/v1/jobs/{job_id} — simulated processing state machine.
+// GET /api/v1/jobs/{job_id}
 const JOB_STEPS: ProcessingJob['steps'] = [
   { key: 'upload', label: 'Files received', state: 'pending' },
   { key: 'text', label: 'Text extraction (PyPDF)', state: 'pending' },
@@ -117,7 +172,6 @@ export function makeJob(caseId: string): ProcessingJob {
   };
 }
 
-// Advance a job by one tick. Pure function so callers control timing.
 export function tickJob(job: ProcessingJob): ProcessingJob {
   const next: ProcessingJob = {
     ...job,

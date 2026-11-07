@@ -9,24 +9,28 @@ vite.config.*.timestamp-*
 *-debug.log*
 logs/
 *.log
+.claude/
 .claude-replay.*
 .tmp-*
 /.figma/design-context/
+get-shit-done/
 
-# Platform-managed agentplat state, not project source. In the
-# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
-# repo root IS the workspace root, so these land inside this repo rather than
-# beside it.
+# Platform-managed agentplat state
 /.plugins/
 /.opencode-skills/
 
-# Scheme-discovery search artifacts
+# Virtual environment and data
 .venv/
+data/myscheme/
 data/
-
 
 # Python caches and bytecode
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+
+# Scratch scripts and generated dataset
+dump_*.py
+parse_*.py
+synthetic_profiles.json
