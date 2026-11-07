@@ -59,3 +59,5 @@ __pycache__/
 
 # Local agent skill installations
 server/.agents/
+.vercel
+.env*

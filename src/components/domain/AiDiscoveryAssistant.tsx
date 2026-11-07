@@ -119,7 +119,7 @@ export function AiDiscoveryAssistant() {
         </div>
         <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
           <Icon name="alert" size={13} className="text-amber-700" />
-          <span>Indicative only. Verify on myscheme.gov.in</span>
+          <span>Indicative only. Verify with official scheme portal</span>
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import { SchemeDetail } from './pages/SchemeDetail';
 import { Reviews } from './pages/Reviews';
 import { Guidance } from './pages/Guidance';
 import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
+import { Settings } from './pages/Settings';
 
 function Shell404() {
   const navigate = useNavigate();
@@ -39,6 +40,7 @@ const SHELL_ROUTES = [
   { path: '/assessment/:id/guidance', element: <Guidance /> },
   { path: '/reviews', element: <Reviews /> },
   { path: '/payment/history', element: <PaymentHistoryPage /> },
+  { path: '/settings', element: <Settings /> },
 ];
 
 function AuthedApp() {
