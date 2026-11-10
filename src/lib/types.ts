@@ -229,8 +229,12 @@ export interface PaymentRecord {
   quoteId: string;
   userId: string;
   gateway: string;
-  razorpayOrderId: string;
+  razorpayOrderId?: string;
   razorpayPaymentId?: string;
+  youpiPaymentId?: string;
+  checkoutUrl?: string;
+  upiUri?: string;
+  utr?: string;
   amountPaise: number;
   currency: string;
   status: PaymentStatus;
@@ -245,7 +249,9 @@ export interface PaymentRecord {
 export interface PaymentReceipt {
   paymentId: string;
   orderId: string;
-  razorpayPaymentId: string;
+  razorpayPaymentId?: string;
+  youpiPaymentId?: string;
+  utr?: string;
   amountPaise: number;
   amountInr: string;
   currency: string;

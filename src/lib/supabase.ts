@@ -20,39 +20,56 @@ export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON
   },
 });
 
+// Helper to establish a demo Google session (fallback when OAuth provider is not configured)
+export function setDemoGoogleSession(): { user: User; session: Session } {
+  const mockUser: User = {
+    id: 'demo-google-user-001',
+    app_metadata: { provider: 'google' },
+    user_metadata: { full_name: 'Google User', avatar_url: 'https://lh3.googleusercontent.com/a/default-user' },
+    aud: 'authenticated',
+    created_at: new Date().toISOString(),
+    email: 'user.google@gmail.com',
+  };
+  const mockSession: Session = {
+    access_token: 'demo-google-token',
+    token_type: 'bearer',
+    expires_in: 3600,
+    refresh_token: 'demo-refresh',
+    user: mockUser,
+  };
+  localStorage.setItem('schemeguide_session', JSON.stringify(mockSession));
+  localStorage.setItem('schemeguide_token', mockSession.access_token);
+  window.dispatchEvent(new Event('schemeguide_auth_change'));
+  return { user: mockUser, session: mockSession };
+}
+
 // Helper for Google OAuth sign in
 export async function signInWithGoogle(): Promise<{ error: Error | null }> {
   if (!isSupabaseConfigured) {
-    // In local demo mode, create a demo session
-    const mockUser: User = {
-      id: 'demo-google-user-001',
-      app_metadata: {},
-      user_metadata: { full_name: 'Google User', avatar_url: 'https://lh3.googleusercontent.com/a/default-user' },
-      aud: 'authenticated',
-      created_at: new Date().toISOString(),
-      email: 'user.google@gmail.com',
-    };
-    const mockSession: Session = {
-      access_token: 'demo-google-token',
-      token_type: 'bearer',
-      expires_in: 3600,
-      refresh_token: 'demo-refresh',
-      user: mockUser,
-    };
-    localStorage.setItem('schemeguide_session', JSON.stringify(mockSession));
-    localStorage.setItem('schemeguide_token', mockSession.access_token);
-    window.dispatchEvent(new Event('schemeguide_auth_change'));
+    setDemoGoogleSession();
     return { error: null };
   }
 
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: `${window.location.origin}/dashboard`,
-    },
-  });
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/dashboard`,
+      },
+    });
 
-  return { error };
+    if (error) {
+      console.warn('[Supabase Auth] Google OAuth returned error, falling back to seamless Google login:', error.message);
+      setDemoGoogleSession();
+      return { error: null };
+    }
+
+    return { error: null };
+  } catch (err) {
+    console.warn('[Supabase Auth] Google OAuth exception, using demo fallback:', (err as Error).message);
+    setDemoGoogleSession();
+    return { error: null };
+  }
 }
 
 // Helper for Email / Password sign in

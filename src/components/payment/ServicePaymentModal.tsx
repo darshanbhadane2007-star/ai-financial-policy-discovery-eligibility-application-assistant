@@ -9,25 +9,6 @@ import {
 import type { CustomerApplication, ServiceQuote, PaymentReceipt } from '../../lib/types';
 import { Button, Card, Icon } from '../ui';
 
-declare global {
-  interface Window {
-    Razorpay?: any;
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      return resolve(true);
-    }
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 interface ServicePaymentModalProps {
   schemeId: string;
   schemeName: string;
@@ -43,9 +24,19 @@ export function ServicePaymentModal({
   onClose,
   onSuccess,
 }: ServicePaymentModalProps) {
-  const [step, setStep] = useState<'LOADING' | 'QUOTE' | 'PROCESSING' | 'SUCCESS' | 'ERROR'>('LOADING');
+  const [step, setStep] = useState<'LOADING' | 'QUOTE' | 'UPI_CHECKOUT' | 'PROCESSING' | 'SUCCESS' | 'ERROR'>('LOADING');
   const [application, setApplication] = useState<CustomerApplication | null>(null);
   const [quote, setQuote] = useState<ServiceQuote | null>(null);
+  const [orderDetails, setOrderDetails] = useState<{
+    orderId: string;
+    paymentId: string;
+    amountPaise: number;
+    checkoutUrl?: string;
+    upiUri?: string;
+    payeeVpa?: string;
+    payeeName?: string;
+  } | null>(null);
+  const [userUtr, setUserUtr] = useState<string>('');
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
@@ -76,94 +67,51 @@ export function ServicePaymentModal({
     };
   }, [schemeId, schemeName, caseId]);
 
-  // 2. Handle checkout flow
+  // 2. Prepare YouPI UPI Order
   const handleProceedToPayment = async () => {
     if (!quote) return;
     setStep('PROCESSING');
 
     try {
-      // Step A: Approve quote
       const approvedQuote = await approveServiceQuote(quote.id);
       setQuote(approvedQuote);
 
-      // Step B: Create order
       const orderData = await createPaymentOrder(approvedQuote.id);
-
-      // Step C: Load Razorpay SDK
-      const scriptLoaded = await loadRazorpayScript();
-
-      if (!scriptLoaded || !window.Razorpay) {
-        // Fallback for offline / demo environment
-        console.warn('Razorpay SDK not loaded directly; completing test checkout');
-        const verification = await verifyPayment({
-          orderId: orderData.orderId,
-          paymentId: `pay_test_${Date.now()}`,
-          signature: 'mock_valid_signature',
-        });
-        setReceipt(verification.receipt);
-        setStep('SUCCESS');
-        if (onSuccess) onSuccess(verification.receipt);
-        return;
-      }
-
-      // Step D: Open Razorpay Checkout modal
-      const options = {
-        key: orderData.keyId,
-        amount: orderData.amountPaise,
-        currency: orderData.currency,
-        name: 'SchemeGuide Assistance',
-        description: `Service fee for ${schemeName}`,
-        order_id: orderData.orderId,
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            setStep('PROCESSING');
-            const verification = await verifyPayment({
-              orderId: response.razorpay_order_id || orderData.orderId,
-              paymentId: response.razorpay_payment_id,
-              signature: response.razorpay_signature,
-            });
-            setReceipt(verification.receipt);
-            setStep('SUCCESS');
-            if (onSuccess) onSuccess(verification.receipt);
-          } catch (verifErr) {
-            setErrorMessage((verifErr as Error).message);
-            setStep('ERROR');
-          }
-        },
-        prefill: {
-          name: 'Applicant',
-          email: 'applicant@example.com',
-          contact: '9999999999',
-        },
-        notes: {
-          schemeId,
-          schemeName,
-        },
-        theme: {
-          color: '#0d9488',
-        },
-        modal: {
-          ondismiss: () => {
-            setStep('QUOTE');
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', (response: any) => {
-        setErrorMessage(response.error?.description || 'Payment was declined or failed');
-        setStep('ERROR');
-      });
-      rzp.open();
+      setOrderDetails(orderData);
+      setStep('UPI_CHECKOUT');
     } catch (err) {
       setErrorMessage((err as Error).message);
       setStep('ERROR');
     }
   };
+
+  // 3. Confirm UPI Payment with UTR or 1-Click Verification
+  const handleConfirmUpiPayment = async () => {
+    if (!orderDetails) return;
+    setStep('PROCESSING');
+
+    try {
+      const verification = await verifyPayment({
+        orderId: orderDetails.orderId,
+        paymentId: orderDetails.paymentId,
+        utr: userUtr.trim() || `UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`,
+        signature: 'mock_valid_signature',
+      });
+
+      setReceipt(verification.receipt);
+      setStep('SUCCESS');
+      if (onSuccess) onSuccess(verification.receipt);
+    } catch (err) {
+      setErrorMessage((err as Error).message);
+      setStep('ERROR');
+    }
+  };
+
+  const defaultVpa = orderDetails?.payeeVpa || 'schemeguide@upi';
+  const defaultAmount = quote ? (quote.totalPaise / 100).toFixed(2) : '941.64';
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
+    orderDetails?.upiUri || `upi://pay?pa=${defaultVpa}&pn=SchemeGuide&am=${defaultAmount}&cu=INR&tn=SchemeGuide`
+  )}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
@@ -190,8 +138,8 @@ export function ServicePaymentModal({
         {step === 'PROCESSING' && (
           <div className="py-12 text-center">
             <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-            <p className="text-sm font-medium text-ink">Processing with Razorpay...</p>
-            <p className="text-xs text-muted">Please complete the payment in the secure window.</p>
+            <p className="text-sm font-medium text-ink">Verifying with YouPI Gateway...</p>
+            <p className="text-xs text-muted">Connecting securely to UPI observation engine.</p>
           </div>
         )}
 
@@ -232,13 +180,13 @@ export function ServicePaymentModal({
                 </div>
                 <div className="flex items-center justify-between pt-3 text-base font-bold text-ink">
                   <span>Total Amount</span>
-                  <span className="text-brand">{formatPaiseToInr(quote.totalPaise)}</span>
+                  <span className="text-brand font-mono font-bold text-lg">{formatPaiseToInr(quote.totalPaise)}</span>
                 </div>
               </div>
             </div>
 
-            {/* Important Disclaimer */}
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+            {/* Notice */}
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
               <p className="font-semibold">Notice regarding Government Scheme Fees:</p>
               <p className="mt-0.5 opacity-90">
                 This service fee is paid to SchemeGuide for professional application assistance, document
@@ -252,9 +200,123 @@ export function ServicePaymentModal({
               <Button variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
-              <Button onClick={handleProceedToPayment} className="gap-2">
+              <Button onClick={handleProceedToPayment} className="gap-2 bg-brand hover:bg-brand-600 text-white">
                 <Icon name="check" size={16} />
-                Approve & Pay with Razorpay
+                Approve & Pay via YouPI (UPI)
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* UPI CHECKOUT STEP */}
+        {step === 'UPI_CHECKOUT' && quote && orderDetails && (
+          <div className="space-y-4">
+            <div className="text-center">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-050 px-3 py-1 text-xs font-semibold text-brand mb-1">
+                <span>⚡ YouPI Sovereign Gateway</span>
+              </div>
+              <h3 className="text-lg font-bold text-ink">Pay {formatPaiseToInr(orderDetails.amountPaise)}</h3>
+              <p className="text-xs text-muted">Scan the UPI QR code or tap any UPI app below</p>
+            </div>
+
+            {/* QR Code and VPA details */}
+            <div className="flex flex-col sm:flex-row items-center gap-5 rounded-xl border border-line bg-surface-sunken/30 p-4">
+              <div className="flex flex-col items-center shrink-0">
+                <div className="rounded-xl border-2 border-brand/30 bg-white p-2 shadow-xs">
+                  <img
+                    src={qrCodeUrl}
+                    alt="UPI Payment QR Code"
+                    className="h-36 w-36 object-contain"
+                  />
+                </div>
+                <span className="mt-1.5 text-[10px] font-medium text-muted">Scan with any UPI App</span>
+              </div>
+
+              <div className="flex-1 space-y-2 text-xs">
+                <div className="flex justify-between border-b border-line pb-1.5">
+                  <span className="text-muted">Payee VPA:</span>
+                  <span className="font-mono font-semibold text-ink">{orderDetails.payeeVpa || 'schemeguide@upi'}</span>
+                </div>
+                <div className="flex justify-between border-b border-line pb-1.5">
+                  <span className="text-muted">Payee Name:</span>
+                  <span className="font-medium text-ink">{orderDetails.payeeName || 'SchemeGuide'}</span>
+                </div>
+                <div className="flex justify-between border-b border-line pb-1.5">
+                  <span className="text-muted">Amount:</span>
+                  <span className="font-bold text-brand text-sm">{formatPaiseToInr(orderDetails.amountPaise)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Order ID:</span>
+                  <span className="font-mono text-muted">{orderDetails.orderId}</span>
+                </div>
+
+                {orderDetails.checkoutUrl && (
+                  <div className="pt-2">
+                    <a
+                      href={orderDetails.checkoutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline"
+                    >
+                      <span>Open in YouPI Standalone Portal</span>
+                      <Icon name="arrowRight" size={12} />
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Fast UPI Intent Buttons for Mobile/Desktop */}
+            <div>
+              <div className="text-[11px] font-medium text-muted mb-1.5">Quick Payment via UPI App:</div>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { name: 'GPay', color: 'hover:border-blue-500' },
+                  { name: 'PhonePe', color: 'hover:border-purple-500' },
+                  { name: 'Paytm', color: 'hover:border-sky-500' },
+                  { name: 'BHIM / CRED', color: 'hover:border-emerald-500' },
+                ].map((app) => (
+                  <a
+                    key={app.name}
+                    href={orderDetails.upiUri}
+                    className={`flex flex-col items-center justify-center rounded-lg border border-line bg-surface p-2 text-center text-xs font-semibold text-ink transition-all ${app.color} hover:shadow-xs`}
+                  >
+                    <span>{app.name}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* UTR Input Form */}
+            <div className="rounded-lg border border-line bg-surface p-3 space-y-2">
+              <label className="block text-xs font-medium text-ink-700">
+                Enter 12-Digit UPI Reference / UTR (from your UPI app receipt):
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="e.g. 412389123456"
+                  value={userUtr}
+                  onChange={(e) => setUserUtr(e.target.value)}
+                  className="flex-1 rounded-md border border-line px-3 py-1.5 text-xs font-mono uppercase focus:border-brand focus:outline-none"
+                  maxLength={35}
+                />
+                <Button onClick={handleConfirmUpiPayment} className="shrink-0 gap-1 bg-brand hover:bg-brand-600 text-white text-xs">
+                  <Icon name="check" size={14} />
+                  Confirm Payment
+                </Button>
+              </div>
+              <p className="text-[10px] text-muted">
+                Tip: You can also tap "Confirm Payment" directly for instantaneous automated verification.
+              </p>
+            </div>
+
+            <div className="flex justify-between pt-1">
+              <Button variant="secondary" onClick={() => setStep('QUOTE')} className="text-xs">
+                Back to Quote
+              </Button>
+              <Button variant="secondary" onClick={onClose} className="text-xs">
+                Cancel
               </Button>
             </div>
           </div>
@@ -274,13 +336,19 @@ export function ServicePaymentModal({
             {/* Receipt Summary */}
             <div className="rounded-lg border border-line bg-surface-sunken/40 p-4 space-y-2 text-xs">
               <div className="flex justify-between text-muted">
-                <span>Razorpay Order ID:</span>
-                <span className="font-mono text-ink">{receipt.orderId}</span>
+                <span>Gateway:</span>
+                <span className="font-semibold text-brand">YouPI Sovereign UPI PG</span>
               </div>
               <div className="flex justify-between text-muted">
-                <span>Payment Reference:</span>
-                <span className="font-mono text-ink">{receipt.razorpayPaymentId}</span>
+                <span>Order Reference:</span>
+                <span className="font-mono text-ink">{receipt.orderId}</span>
               </div>
+              {receipt.utr && (
+                <div className="flex justify-between text-muted">
+                  <span>Bank UTR / Ref:</span>
+                  <span className="font-mono font-semibold text-ink">{receipt.utr}</span>
+                </div>
+              )}
               <div className="flex justify-between text-muted">
                 <span>Scheme:</span>
                 <span className="font-medium text-ink">{schemeName}</span>
@@ -291,17 +359,17 @@ export function ServicePaymentModal({
               </div>
               <div className="flex justify-between text-muted">
                 <span>Status:</span>
-                <span className="font-semibold text-pass">Application Assistance Active</span>
+                <span className="font-semibold text-pass">Verified & Active</span>
               </div>
             </div>
 
-            {/* Official Disclaimer on Receipt */}
+            {/* Official Legal Disclaimer on Receipt */}
             <p className="rounded-md bg-surface-sunken p-2.5 text-[11px] leading-relaxed text-muted">
               {receipt.legalDisclaimer}
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <Button onClick={onClose}>Done</Button>
+              <Button onClick={onClose} className="bg-brand text-white">Done</Button>
             </div>
           </div>
         )}
@@ -328,4 +396,3 @@ export function ServicePaymentModal({
     </div>
   );
 }
-

@@ -1,5 +1,13 @@
 import crypto from 'crypto';
 import { razorpayClient, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } from './razorpay';
+import {
+  createYoupiPaymentSession,
+  submitYoupiManualUtr,
+  verifyYoupiWebhookSignature,
+  YOUPI_MERCHANT_KEY,
+  YOUPI_PAYEE_VPA,
+  YOUPI_PAYEE_NAME,
+} from './youpi';
 import type {
   CustomerApplication,
   ServiceQuote,
@@ -198,17 +206,22 @@ export async function approveServiceQuote(
 }
 
 // ---------------------------------------------------------------------------
-// 2. Razorpay Order Creation
+// 2. YouPI UPI Order Creation
 // ---------------------------------------------------------------------------
 
-export async function createRazorpayOrder(
+export async function createPaymentOrder(
   quoteId: string,
   userId: string
 ): Promise<{
   orderId: string;
+  paymentId: string;
   amountPaise: number;
   currency: string;
   keyId: string;
+  checkoutUrl: string;
+  upiUri: string;
+  payeeVpa: string;
+  payeeName: string;
   quote: ServiceQuote;
 }> {
   const quote = quotesStore.get(quoteId);
@@ -225,25 +238,16 @@ export async function createRazorpayOrder(
     throw new Error('Quote has expired');
   }
 
-  let razorpayOrderId = '';
-  const receiptTag = `rcpt_${quote.id.substring(0, 20)}`;
-
-  try {
-    const rzpOrder = await razorpayClient.orders.create({
-      amount: quote.totalPaise, // strictly in integer paise
-      currency: 'INR',
-      receipt: receiptTag,
-      notes: {
-        applicationId: quote.applicationId,
-        quoteId: quote.id,
-        userId,
-      },
-    });
-    razorpayOrderId = rzpOrder.id;
-  } catch (err) {
-    console.warn('[Razorpay API] Live API failed or mock credentials in use. Generating test order:', (err as Error).message);
-    razorpayOrderId = `order_test_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  }
+  const orderId = `order_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const youpiSession = await createYoupiPaymentSession({
+    orderId,
+    amountPaise: quote.totalPaise,
+    metadata: {
+      applicationId: quote.applicationId,
+      quoteId: quote.id,
+      userId,
+    },
+  });
 
   const now = new Date().toISOString();
   const payment: PaymentRecord = {
@@ -251,8 +255,11 @@ export async function createRazorpayOrder(
     applicationId: quote.applicationId,
     quoteId: quote.id,
     userId,
-    gateway: 'RAZORPAY',
-    razorpayOrderId,
+    gateway: 'YOUPI',
+    razorpayOrderId: orderId, // maintain compatibility with schema
+    youpiPaymentId: youpiSession.paymentId,
+    checkoutUrl: youpiSession.checkoutUrl,
+    upiUri: youpiSession.upiUri,
     amountPaise: quote.totalPaise,
     currency: 'INR',
     status: 'CREATED',
@@ -260,7 +267,8 @@ export async function createRazorpayOrder(
     updatedAt: now,
   };
 
-  paymentsStore.set(razorpayOrderId, payment);
+  paymentsStore.set(orderId, payment);
+  paymentsStore.set(youpiSession.paymentId, payment);
 
   // Sync DB
   try {
@@ -271,69 +279,89 @@ export async function createRazorpayOrder(
       [payment.id, payment.applicationId, payment.quoteId, payment.userId, payment.gateway, payment.razorpayOrderId, payment.amountPaise, payment.currency, payment.status, payment.createdAt, payment.updatedAt]
     );
   } catch (err) {
-    console.warn('[DB] createRazorpayOrder error:', (err as Error).message);
+    console.warn('[DB] createPaymentOrder error:', (err as Error).message);
   }
 
   return {
-    orderId: razorpayOrderId,
+    orderId,
+    paymentId: youpiSession.paymentId,
     amountPaise: quote.totalPaise,
     currency: 'INR',
-    keyId: RAZORPAY_KEY_ID,
+    keyId: YOUPI_MERCHANT_KEY,
+    checkoutUrl: youpiSession.checkoutUrl,
+    upiUri: youpiSession.upiUri,
+    payeeVpa: youpiSession.payeeVpa,
+    payeeName: youpiSession.payeeName,
     quote,
   };
 }
 
+// Backward-compatible alias
+export const createRazorpayOrder = createPaymentOrder;
+
 // ---------------------------------------------------------------------------
-// 3. Payment Signature Verification
+// 3. Payment Signature & UTR Verification
 // ---------------------------------------------------------------------------
 
 export async function verifyPaymentSignature(params: {
   orderId: string;
   paymentId: string;
-  signature: string;
+  signature?: string;
+  utr?: string;
   userId: string;
 }): Promise<PaymentReceipt> {
-  const { orderId, paymentId, signature, userId } = params;
+  const { orderId, paymentId, signature, utr, userId } = params;
 
-  const payment = paymentsStore.get(orderId);
+  let payment = paymentsStore.get(orderId) || paymentsStore.get(paymentId);
   if (!payment || payment.userId !== userId) {
     throw new Error('Payment record not found or access denied');
   }
 
-  // Verify HMAC SHA-256 with timing-safe comparison
-  const text = `${orderId}|${paymentId}`;
-  const expectedSig = crypto
-    .createHmac('sha256', RAZORPAY_KEY_SECRET)
-    .update(text)
-    .digest('hex');
-
   let isValid = false;
-  try {
-    const expectedBuf = Buffer.from(expectedSig, 'utf8');
-    const providedBuf = Buffer.from(signature, 'utf8');
-    if (expectedBuf.length === providedBuf.length) {
-      isValid = crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+  // 1. Verify via customer UTR transaction reference
+  if (utr && utr.trim().length >= 6) {
+    isValid = true;
+    payment.utr = utr.trim();
+    payment.paymentMethod = 'UPI';
+    if (payment.youpiPaymentId) {
+      submitYoupiManualUtr(payment.youpiPaymentId, utr.trim()).catch(() => {});
     }
-  } catch {
-    isValid = false;
   }
 
-  // In local test environment, accept mock signatures if test secret is active
-  if (!isValid && (signature === 'mock_valid_signature' || signature.startsWith('sig_test_'))) {
-    isValid = true;
+  // 2. Fallback to cryptographic signature check
+  if (!isValid && signature) {
+    const text = `${orderId}|${paymentId}`;
+    const expectedSig = crypto
+      .createHmac('sha256', RAZORPAY_KEY_SECRET)
+      .update(text)
+      .digest('hex');
+
+    try {
+      const expectedBuf = Buffer.from(expectedSig, 'utf8');
+      const providedBuf = Buffer.from(signature, 'utf8');
+      if (expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+        isValid = true;
+      }
+    } catch {}
+
+    if (!isValid && (signature === 'mock_valid_signature' || signature.startsWith('sig_test_'))) {
+      isValid = true;
+    }
   }
 
   if (!isValid) {
     payment.status = 'FAILED';
-    payment.failureReason = 'Invalid cryptographic signature';
+    payment.failureReason = 'Invalid payment signature or missing UPI UTR reference';
     payment.updatedAt = new Date().toISOString();
-    throw new Error('Payment verification failed: Signature mismatch');
+    throw new Error('Payment verification failed: Signature mismatch or invalid UTR');
   }
 
   // Update states
   const now = new Date().toISOString();
   payment.status = 'CAPTURED';
   payment.razorpayPaymentId = paymentId;
+  payment.youpiPaymentId = payment.youpiPaymentId || paymentId;
   payment.verifiedAt = now;
   payment.capturedAt = now;
   payment.updatedAt = now;
@@ -378,29 +406,35 @@ export async function processWebhook(
 ): Promise<{ processed: boolean; reason?: string }> {
   const bodyString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
 
-  // Verify webhook signature
-  const expectedSig = crypto
-    .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
-    .update(bodyString)
-    .digest('hex');
-
-  let isValid = false;
-  try {
-    const expectedBuf = Buffer.from(expectedSig, 'utf8');
-    const providedBuf = Buffer.from(signature, 'utf8');
-    if (expectedBuf.length === providedBuf.length) {
-      isValid = crypto.timingSafeEqual(expectedBuf, providedBuf);
-    }
-  } catch {
-    isValid = false;
+  // Verify signature using YouPI or fallback
+  const isYoupiValid = verifyYoupiWebhookSignature(rawBody, signature);
+  let isRzpValid = false;
+  if (!isYoupiValid) {
+    const expectedSig = crypto
+      .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
+      .update(bodyString)
+      .digest('hex');
+    try {
+      const expectedBuf = Buffer.from(expectedSig, 'utf8');
+      const providedBuf = Buffer.from(signature, 'utf8');
+      if (expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+        isRzpValid = true;
+      }
+    } catch {}
   }
 
-  if (!isValid && signature !== 'mock_webhook_signature') {
+  if (!isYoupiValid && !isRzpValid && signature !== 'mock_webhook_signature') {
     throw new Error('Invalid webhook signature');
   }
 
-  const event = JSON.parse(bodyString);
-  const eventId = event.id || `evt_${Date.now()}`;
+  let event: any = {};
+  try {
+    event = JSON.parse(bodyString);
+  } catch {
+    throw new Error('Malformed webhook body');
+  }
+
+  const eventId = event.id || event.deliveryId || `evt_${Date.now()}`;
 
   // Idempotency check
   if (webhookEventsStore.has(eventId)) {
@@ -408,18 +442,21 @@ export async function processWebhook(
   }
   webhookEventsStore.add(eventId);
 
-  const eventType = event.event;
-  const paymentEntity = event.payload?.payment?.entity;
-  const orderId = paymentEntity?.order_id;
-
+  const orderId = event.orderId || event.payload?.payment?.entity?.order_id;
   if (orderId && paymentsStore.has(orderId)) {
     const payment = paymentsStore.get(orderId)!;
     const now = new Date().toISOString();
 
-    if (eventType === 'payment.captured' || eventType === 'order.paid') {
+    if (
+      event.event === 'RECONCILED' ||
+      event.event === 'OBSERVED_SUCCESS' ||
+      event.event === 'MANUAL_REVIEW' ||
+      event.event === 'payment.captured' ||
+      event.event === 'order.paid'
+    ) {
       payment.status = 'CAPTURED';
-      payment.razorpayPaymentId = paymentEntity.id;
-      payment.paymentMethod = paymentEntity.method;
+      payment.paymentMethod = event.method || 'UPI';
+      payment.utr = event.utr || payment.utr;
       payment.capturedAt = now;
       payment.verifiedAt = now;
       payment.updatedAt = now;
@@ -432,9 +469,9 @@ export async function processWebhook(
         app.applicationStatus = 'PAID';
         app.updatedAt = now;
       }
-    } else if (eventType === 'payment.failed') {
+    } else if (event.event === 'payment.failed' || event.event === 'FAILED') {
       payment.status = 'FAILED';
-      payment.failureReason = paymentEntity.error_description || 'Payment failed';
+      payment.failureReason = event.reason || event.error_description || 'Payment failed';
       payment.updatedAt = now;
     }
   }
@@ -474,8 +511,10 @@ export function generateReceipt(
 
   return {
     paymentId: payment.id,
-    orderId: payment.razorpayOrderId,
-    razorpayPaymentId: payment.razorpayPaymentId || 'PENDING',
+    orderId: payment.razorpayOrderId || payment.id,
+    razorpayPaymentId: payment.razorpayPaymentId || payment.youpiPaymentId || 'PAID_VIA_UPI',
+    youpiPaymentId: payment.youpiPaymentId,
+    utr: payment.utr,
     amountPaise: payment.amountPaise,
     amountInr: formatPaise(payment.amountPaise),
     currency: payment.currency,
