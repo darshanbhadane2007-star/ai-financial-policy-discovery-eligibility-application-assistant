@@ -53,10 +53,17 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
+app = FastAPI(title="Scheme Search & Discovery API", root_path="/ai", lifespan=lifespan)
+
+@app.middleware("http")
+async def no_store(request, call_next):
+    r = await call_next(request)
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
 origins = [o.strip().rstrip("/") for o in
            os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ["http://localhost:5173"],
+app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ["*"],
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 
 

@@ -233,11 +233,13 @@ export function Alert({
   title,
   children,
   action,
+  className,
 }: {
   tone?: 'info' | 'warning' | 'error' | 'success';
-  title: ReactNode;
+  title?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
+  className?: string;
 }) {
   const map = {
     info: { c: 'bg-brand-050 border-[color:var(--color-brand)]/20 text-ink', i: 'info', ic: 'text-brand' },
@@ -246,13 +248,13 @@ export function Alert({
     success: { c: 'bg-pass-050 border-[color:var(--color-pass)]/20 text-ink', i: 'check', ic: 'text-pass' },
   }[tone];
   return (
-    <div className={cx('flex gap-3 rounded-[var(--radius)] border p-4', map.c)}>
+    <div className={cx('flex gap-3 rounded-[var(--radius)] border p-4', map.c, className)}>
       <span className={cx('mt-0.5 shrink-0', map.ic)}>
         <Icon name={map.i} />
       </span>
       <div className="flex-1 text-sm">
-        <p className="font-semibold text-ink">{title}</p>
-        {children && <div className="mt-1 text-ink-700">{children}</div>}
+        {title && <p className="font-semibold text-ink">{title}</p>}
+        {children && <div className={cx(title ? 'mt-1' : undefined, 'text-ink-700')}>{children}</div>}
       </div>
       {action && <div className="shrink-0 self-center">{action}</div>}
     </div>

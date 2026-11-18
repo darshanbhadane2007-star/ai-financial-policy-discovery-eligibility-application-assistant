@@ -284,8 +284,9 @@ export async function createPaymentOrder(
 
   return {
     orderId,
-    paymentId: youpiSession.paymentId,
+    amount: quote.totalPaise,
     amountPaise: quote.totalPaise,
+    paymentId: youpiSession.paymentId,
     currency: 'INR',
     keyId: YOUPI_MERCHANT_KEY,
     checkoutUrl: youpiSession.checkoutUrl,

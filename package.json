@@ -5,8 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:all": "concurrently -n \"VITE,FASTAPI,EXPRESS\" -c \"cyan,magenta,green\" \"vite --port 5173 --host 0.0.0.0\" \".venv\\Scripts\\python -m uvicorn main:app --host 0.0.0.0 --port 8000\" \"cd server && npx tsx src/index.ts\"",
     "build": "vite build",
     "preview": "vite preview",
+    "test:contrast": "node scripts/check-contrast.js",
+    "test:e2e": "playwright test",
+    "test:server": "cd server && pnpm test",
+    "test:fastapi": ".venv\\Scripts\\pytest",
+    "test:all": "node scripts/check-contrast.js && pnpm run build && cd server && pnpm test && cd .. && .venv\\Scripts\\pytest && playwright test",
     "format": "oxfmt"
   },
   "dependencies": {
@@ -18,11 +24,15 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.0",
+    "axe-core": "4.14.1",
+    "concurrently": "10.0.7",
     "oxfmt": "^0.2.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",

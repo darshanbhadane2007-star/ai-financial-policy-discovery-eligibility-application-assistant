@@ -107,7 +107,7 @@ export function Dashboard() {
               exit={{ opacity: 0 }}
               transition={{ duration: 1.2, ease: 'easeInOut' }}
               className="absolute inset-0 h-full w-full object-cover object-center lg:object-right"
-              alt={heroSlides[currentImageIndex].headline}
+              alt={`${heroSlides[currentImageIndex].category} - ${heroSlides[currentImageIndex].tag}`}
             />
           </AnimatePresence>
           {/* Gradient overlay for readability without washing out the photo */}

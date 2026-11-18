@@ -159,8 +159,9 @@ export function AiDiscoveryAssistant() {
         <div>
           <form onSubmit={handleEligibility} className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Age (years)</label>
+              <label htmlFor="elig-age" className="block text-xs font-semibold uppercase tracking-wider text-muted">Age (years)</label>
               <input
+                id="elig-age"
                 type="number"
                 min={0}
                 max={120}
@@ -170,8 +171,9 @@ export function AiDiscoveryAssistant() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Annual Income (₹)</label>
+              <label htmlFor="elig-income" className="block text-xs font-semibold uppercase tracking-wider text-muted">Annual Income (₹)</label>
               <input
+                id="elig-income"
                 type="number"
                 min={0}
                 value={profile.annual_income ?? ''}
@@ -180,8 +182,9 @@ export function AiDiscoveryAssistant() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">State</label>
+              <label htmlFor="elig-state" className="block text-xs font-semibold uppercase tracking-wider text-muted">State</label>
               <select
+                id="elig-state"
                 value={profile.state ?? ''}
                 onChange={(e) => setProfile({ ...profile, state: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -193,8 +196,9 @@ export function AiDiscoveryAssistant() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
+              <label htmlFor="elig-gender" className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
               <select
+                id="elig-gender"
                 value={profile.gender ?? ''}
                 onChange={(e) => setProfile({ ...profile, gender: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -205,8 +209,9 @@ export function AiDiscoveryAssistant() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Social Category</label>
+              <label htmlFor="elig-category" className="block text-xs font-semibold uppercase tracking-wider text-muted">Social Category</label>
               <select
+                id="elig-category"
                 value={profile.category ?? ''}
                 onChange={(e) => setProfile({ ...profile, category: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -218,8 +223,9 @@ export function AiDiscoveryAssistant() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Occupation</label>
+              <label htmlFor="elig-occupation" className="block text-xs font-semibold uppercase tracking-wider text-muted">Occupation</label>
               <input
+                id="elig-occupation"
                 type="text"
                 placeholder="e.g. farmer, student, agricultural labourer"
                 value={profile.occupation ?? ''}

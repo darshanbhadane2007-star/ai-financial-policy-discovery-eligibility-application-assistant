@@ -1,7 +1,9 @@
-fastapi==0.162.0
-uvicorn==0.54.0
-pydantic==2.14.3
-scikit-learn==1.9.1
-scipy==1.18.1
-numpy==2.5.4
-joblib==1.6.0
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy[asyncio]>=2.0
+aiosqlite>=0.20
+pydantic-settings>=2.4
+pyjwt>=2.9
+python-multipart>=0.0.9
+google-auth>=2.30
+requests>=2.32

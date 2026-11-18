@@ -4,9 +4,8 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/ai/:path*", "destination": "https://YOUR-AI.onrender.com/:path*" },
+    { "source": "/core/:path*", "destination": "https://YOUR-API.onrender.com/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
