@@ -202,6 +202,9 @@ export type CatalogEntry = {schemeId:string;name:string;category:string};
 let catalog: Promise<CatalogEntry[]> | undefined;
 export function getCatalog() {
   return catalog ??= apiFetch<{schemes:CatalogEntry[]}>('/api/v1/schemes')
-    .then(data => data.schemes)
+    .then(data => {
+      if (!Array.isArray(data?.schemes)) throw new Error('Scheme directory unavailable')
+      return data.schemes
+    })
     .catch(error => {catalog = undefined; throw error;});
 }
