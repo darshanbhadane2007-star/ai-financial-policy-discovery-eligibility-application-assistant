@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, Button, Badge, Alert, Icon, cx } from '../ui';
 import {
   searchSchemes,
@@ -16,7 +16,7 @@ const INDIAN_STATES = [
   'Punjab', 'Bihar', 'Uttar Pradesh', 'Karnataka', 'Delhi'
 ];
 
-export function AiDiscoveryAssistant() {
+export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:number}}) {
   const [activeTab, setActiveTab] = useState<'search' | 'eligibility' | 'guide'>('eligibility');
 
   // Search State
@@ -48,19 +48,30 @@ export function AiDiscoveryAssistant() {
   const [guideData, setGuideData] = useState<SchemeGuideResponse | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
 
+  const request = useRef(0)
+  const [searched,setSearched]=useState(false)
+  useEffect(()=>{
+    if (!topic?.query) return
+    setSearchQuery(topic.query)
+    setActiveTab('search')
+    void handleSearch(undefined,topic.query)
+  },[topic])
   // Handlers
-  const handleSearch = async (e?: React.FormEvent) => {
+  const handleSearch = async (e?: React.FormEvent, term = searchQuery) => {
     if (e) e.preventDefault();
-    if (!searchQuery.trim()) return;
+    if (!term.trim()) return;
+    const seq = ++request.current;
+    setSearched(false); setSearchResults([]);
     setSearchLoading(true);
     setSearchWaking(false);
     setSearchError(null);
     try {
-      const res = await searchSchemes(searchQuery, () => setSearchWaking(true));
-      setSearchResults(res.matches);
+      const res = await searchSchemes(term, () => { if(seq===request.current)setSearchWaking(true) });
+      if(seq===request.current){ setSearchResults(res.matches); setSearched(true) }
     } catch (err: any) {
-      setSearchError(err.message || 'Failed to search schemes.');
+      if(seq===request.current) setSearchError(err.message || 'Failed to search schemes.');
     } finally {
+      if(seq!==request.current) return;
       setSearchLoading(false);
       setSearchWaking(false);
     }
@@ -110,11 +121,11 @@ export function AiDiscoveryAssistant() {
               <Icon name="sparkles" size={16} />
             </span>
             <h3 className="font-display text-lg font-bold text-ink">
-              AI Scheme Discovery, Eligibility & Guide
+              Find a scheme
             </h3>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Semantic FAISS search over government schemes with deterministic rules evaluation.
+            Search by topic, check a sample profile or read an application guide.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
@@ -124,7 +135,7 @@ export function AiDiscoveryAssistant() {
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex gap-2 border-b border-line pb-2">
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-line pb-2">
         <button
           onClick={() => setActiveTab('eligibility')}
           className={cx(
@@ -236,7 +247,7 @@ export function AiDiscoveryAssistant() {
 
           {eligWaking && (
             <Alert tone="info" className="mb-4">
-              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
+              Waiting for the server. Retrying…
             </Alert>
           )}
 
@@ -260,7 +271,7 @@ export function AiDiscoveryAssistant() {
               <h4 className="font-display text-sm font-semibold text-ink">
                 Evaluated Scheme Results ({eligResults.length})
               </h4>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {eligResults.map((r) => (
                   <div key={r.scheme_id} className="rounded-[8px] border border-line bg-surface p-4 shadow-xs">
                     <div className="flex items-start justify-between gap-2">
@@ -310,7 +321,7 @@ export function AiDiscoveryAssistant() {
               placeholder="e.g. farmer with 2 acres in Maharashtra seeking crop assistance and subsidy"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 rounded-[8px] border border-line bg-surface px-4 py-2 text-sm text-ink focus:border-brand focus:outline-none"
+              className="min-w-0 flex-1 rounded-[8px] border border-line bg-surface px-4 py-2 text-sm text-ink focus:border-brand focus:outline-none"
             />
             <Button type="submit" disabled={searchLoading}>
               {searchLoading ? 'Searching...' : 'Search'}
@@ -319,7 +330,7 @@ export function AiDiscoveryAssistant() {
 
           {searchWaking && (
             <Alert tone="info" className="mb-4">
-              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
+              Waiting for the server. Retrying…
             </Alert>
           )}
 
@@ -329,21 +340,22 @@ export function AiDiscoveryAssistant() {
             </Alert>
           )}
 
+          {searched && !searchResults.length && <p>No matching schemes. Try a different keyword.</p>}
           {searchResults.length > 0 && (
             <div className="space-y-3">
               <h4 className="font-display text-sm font-semibold text-ink">
-                Top Semantic Matches (No duplicate sources)
+                Matching schemes
               </h4>
               <div className="space-y-2">
                 {searchResults.map((m) => (
                   <div key={m.rank} className="rounded-[8px] border border-line bg-surface p-3.5 shadow-xs">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-brand">Rank #{m.rank} • Source: {m.source}</span>
+                      <span className="font-semibold text-brand">{m.name}</span>
                       <span className="rounded bg-surface-sunken px-2 py-0.5 font-mono text-[11px] text-muted">
-                        Similarity: {m.score} (higher is better)
+                        #{m.rank}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-ink-700">{m.preview}...</p>
+                    <p className="mt-2 text-xs leading-relaxed text-ink-700">{m.preview}</p><button className="mt-3 text-brand text-sm font-semibold" onClick={()=>handleLoadGuide(m.scheme_id)}>View guide →</button>
                   </div>
                 ))}
               </div>
@@ -379,7 +391,7 @@ export function AiDiscoveryAssistant() {
 
           {guideWaking && (
             <Alert tone="info" className="mb-4">
-              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
+              Waiting for the server. Retrying…
             </Alert>
           )}
 
@@ -398,7 +410,7 @@ export function AiDiscoveryAssistant() {
                   <h4 className="font-display text-base font-bold text-ink">{guideData.scheme_name}</h4>
                   <p className="text-xs text-faint">Document ID: {guideData.scheme_id} • Source: {guideData.source_file}</p>
                 </div>
-                {guideData.official_link && guideData.official_link !== 'not stated in source' && (
+                {guideData.official_link?.startsWith('https://') && (
                   <a
                     href={guideData.official_link}
                     target="_blank"
@@ -430,3 +442,4 @@ export function AiDiscoveryAssistant() {
     </Card>
   );
 }
+

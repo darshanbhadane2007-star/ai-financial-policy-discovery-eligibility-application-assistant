@@ -99,8 +99,12 @@ def search(req: SearchRequest):
         if d["source"] in seen:
             continue
         seen.add(d["source"])
+        criteria = state["schemes"][i]["criteria"]
+        fields = {"occupation":"Occupation", "max_annual_income":"Annual income limit (INR)", "min_age":"Minimum age", "max_age":"Maximum age", "other":"Other conditions"}
+        summary = " · ".join(label + ": " + str(criteria[key]) for key,label in fields.items() if criteria.get(key) is not None)
         matches.append({"rank": len(matches) + 1, "score": round(float(scores[i]), 4),
-                        "source": d["source"], "preview": d["text"][:400]})
+                        "scheme_id": state["schemes"][i]["id"], "name": state["schemes"][i]["name"],
+                        "source": d["source"], "preview": ("Scheme criteria · " + (summary or "See the guide for details"))[:400]})
     return {"query": req.profile, "matches": matches}
 
 

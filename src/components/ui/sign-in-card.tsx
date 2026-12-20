@@ -112,11 +112,11 @@ export function SignInCard() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const images = [
-    '/hero/hero-farmer.jpg',
-    '/hero/hero-student.jpg',
-    '/hero/hero-family.jpg',
-    '/hero/hero-entrepreneur.jpg',
-    '/hero/hero-artisan.jpg',
+    'https://images.unsplash.com/photo-1528693404014-b13ebe6e723e?fit=crop&w=1600&q=80&auto=format',
+    'https://images.unsplash.com/photo-1756885375569-f04400d99cee?fit=crop&w=1600&q=80&auto=format',
+    'https://images.unsplash.com/photo-1497486751825-1233686d5d80?fit=crop&w=1600&q=80&auto=format',
+    'https://images.unsplash.com/photo-1785223933821-4490bc40d0b6?fit=crop&w=1600&q=80&auto=format',
+    'https://images.unsplash.com/photo-1524497440-4da55062cb4a?fit=crop&w=1600&q=80&auto=format',
   ];
 
   useEffect(() => {
@@ -127,13 +127,13 @@ export function SignInCard() {
   }, [images.length]);
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-black">
+    <div className="relative flex min-h-[100svh] w-full overflow-hidden bg-[#17261d]">
       {/* Full Screen Image Carousel */}
       <div className="absolute inset-0 z-0">
         <AnimatePresence mode="popLayout">
-          <motion.div
+          <motion.img alt="" referrerPolicy="no-referrer" src={images[currentImageIndex]}
             key={currentImageIndex}
-            style={{background:'radial-gradient(ellipse at 26% 35%,#17695d,transparent 62%),linear-gradient(145deg,#0b2635,#040b12)'}}
+
             initial={{ opacity: 0, scale: 1.05 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
@@ -143,20 +143,20 @@ export function SignInCard() {
           />
         </AnimatePresence>
         {/* Subtle overlay for text readability only */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/50" />
       </div>
         
       {/* Top Navbar */}
-      <div className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between p-6 lg:px-10">
+      <div className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between p-4 sm:p-6 lg:px-10">
         <Link to="/" className="flex items-center gap-3">
           <img src="/logo.svg" alt="SchemeGuide Logo" className="h-10 w-10 rounded-xl object-contain shadow-lg" />
-          <h2 className="text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</h2>
+          <h2 className="text-base sm:text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</h2>
         </Link>
-        <div className="flex items-center gap-4">
-          <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+        <div className="flex items-center gap-3">
+          <button onClick={() => {setIsSignUp(false);setIsModalOpen(true)}} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
             Sign in
           </button>
-          <button onClick={() => {setIsSignUp(true);setIsModalOpen(true)}} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
+          <button onClick={() => {setIsSignUp(true);setIsModalOpen(true)}} className="rounded-full bg-emerald-500 px-3 sm:px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
             Sign up
           </button>
         </div>
@@ -164,12 +164,12 @@ export function SignInCard() {
 
       {/* Titles over the image */}
       <div className="absolute bottom-1/4 left-0 right-0 z-10 px-6 text-center lg:bottom-1/3">
-        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">SchemeGuide</h1><a href="/explore" className="inline-block rounded-full bg-emerald-500 text-white px-6 py-3 mt-6">Explore schemes →</a>
+        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">SchemeGuide</h1>
         <p className="mx-auto mt-4 max-w-lg text-base font-medium text-emerald-50 drop-shadow-md sm:text-lg">
           Financial Policy Discovery &amp; Application Assistant
         </p>
 
-        {/* Carousel indicators */}
+        <Link to="/explore" className="inline-block rounded-full bg-emerald-600 font-semibold text-white px-6 py-3 mt-6 hover:bg-emerald-700">Explore schemes →</Link>
         <div className="mt-6 flex items-center justify-center gap-2">
           {images.map((_, idx) => (
             <button
@@ -530,8 +530,7 @@ export function SignInCard() {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   type="button"
-                  onClick={()=>setAuthError('Google login is unavailable. Use email and password.')}
-                  disabled={isLoading}
+                  disabled title="Google login is unavailable"
                   className="group/google relative w-full"
                 >
                   <div className="absolute inset-0 rounded-lg bg-white/5 opacity-0 blur transition-opacity duration-300 group-hover/google:opacity-70" />
@@ -543,7 +542,7 @@ export function SignInCard() {
                       <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                     </svg>
                     <span className="text-xs text-white/80 transition-colors duration-300 group-hover/google:text-white">
-                      Continue with Google
+                      Google login unavailable
                     </span>
                     <motion.div
                       className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0"

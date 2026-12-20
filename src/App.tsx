@@ -1,5 +1,5 @@
-import { AiDiscoveryAssistant } from './components/domain/AiDiscoveryAssistant';
-import { RouterProvider, Routes, useNavigate } from './lib/router';
+
+import { RouterProvider, Routes, useNavigate, useLocation } from './lib/router';
 import { AuthProvider, useAuth } from './lib/context/AuthContext';
 import { CaseProvider } from './lib/context/CaseContext';
 import { AppShell } from './components/layout/AppShell';
@@ -31,6 +31,7 @@ function Shell404() {
 }
 
 const SHELL_ROUTES = [
+  { path: '/explore', element: <Dashboard /> },
   { path: '/dashboard', element: <Dashboard /> },
   { path: '/assessment/new', element: <NewAssessment /> },
   { path: '/assessment/:id/upload', element: <Upload /> },
@@ -46,10 +47,15 @@ const SHELL_ROUTES = [
 
 function AuthedApp() {
   const {user, loading} = useAuth();
-  if(loading) return <p>Checking your session…</p>;
-  if(!user) return <SignInCard/>;
+  const path = useLocation();
+  if (loading && path !== '/explore') return <p>Checking your session…</p>;
+  const guest = !user && path !== '/explore';
+  if (guest && !path.startsWith('/assessment/case-2025-0417/') && path !== '/dashboard' && path !== '/reviews') return <SignInCard/>;
   return (
-    <AppShell><div className="text-sm p-2">Course project · Illustrative scheme rules only. Use sample details. Applications and payments are disabled.</div>
+    <AppShell><div className="mb-4 flex flex-wrap justify-between items-center gap-2 text-xs text-muted">
+        <span>Sample profile · Check current rules with the issuing agency. Payments are disabled.</span>
+        {!user && <a href="/" className="font-semibold text-brand">Sign in →</a>}
+      </div>
       <Routes routes={SHELL_ROUTES} fallback={<Shell404 />} />
     </AppShell>
   );
@@ -62,7 +68,7 @@ export default function App() {
         <AuthProvider>
           <CaseProvider>
             <Routes
-              routes={[{ path: '/', element: <SignInCard /> },{path:'/explore',element:<main style={{maxWidth:1100,margin:'auto',padding:'30px 16px'}}><a href="/">← SchemeGuide</a><h1 style={{fontSize:30,fontWeight:700,margin:'25px 0 5px'}}>Explore schemes</h1><p style={{marginBottom:24}}>Academic reference only. Use sample details. Verify current rules with the issuing agency.</p><AiDiscoveryAssistant/></main> }]}
+              routes={[{ path: '/', element: <SignInCard /> }]}
               fallback={<AuthedApp />}
             />
           </CaseProvider>

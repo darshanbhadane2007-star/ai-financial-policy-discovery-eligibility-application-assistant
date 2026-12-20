@@ -58,6 +58,8 @@ export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {
 }
 
 export interface SchemeSearchMatch {
+  scheme_id: string;
+  name: string;
   rank: number;
   score: number;
   source: string;

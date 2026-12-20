@@ -37,7 +37,7 @@ export function Onboarding() {
   return (
     <div className="flex min-h-screen w-screen items-center justify-center bg-brand-900 p-6">
       <div className="absolute inset-0 z-0">
-        <img src="/hero/hero-student.jpg" className="h-full w-full object-cover opacity-20 mix-blend-luminosity" alt="Background" />
+        <img src="https://images.unsplash.com/photo-1756885375569-f04400d99cee?fit=crop&w=1600&q=80&auto=format" className="h-full w-full object-cover opacity-20 mix-blend-luminosity" alt="Background" />
         <div className="absolute inset-0 bg-gradient-to-t from-brand-950 via-brand-900/80 to-brand-900/50" />
       </div>
 
@@ -91,3 +91,4 @@ export function Onboarding() {
     </div>
   );
 }
+

@@ -117,7 +117,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const userDisplayName =
     user?.user_metadata?.full_name ||
     user?.email?.split('@')[0] ||
-    'Applicant';
+    'Guest';
 
   const userInitials = userDisplayName
     .split(' ')
@@ -127,7 +127,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
     .toUpperCase();
 
   const handleSignOut = async () => {
-    await signOut();
+    if (user) await signOut();
     navigate('/');
   };
   return (
@@ -210,12 +210,12 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
       </div>
 
       {/* Global scheme search */}
-      <div className="ml-4 flex flex-1 justify-center px-1">
+      <div className="min-w-0 sm:ml-4 flex flex-1 justify-center px-1">
         <SchemeSearch />
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <button className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken" aria-label="Notifications">
+        <button className="hidden" aria-label="Notifications">
           <Icon name="bell" />
         </button>
         <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3">
@@ -229,8 +229,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         <button
           onClick={handleSignOut}
           className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken"
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={user ? "Sign out" : "Home"}
+          title={user ? "Sign out" : "Home"}
         >
           <Icon name="logout" />
         </button>
@@ -439,3 +439,4 @@ export function Stepper({ current, caseId }: { current: string; caseId: string }
     </ol>
   );
 }
+
