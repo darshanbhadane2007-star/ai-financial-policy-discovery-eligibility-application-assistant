@@ -101,12 +101,16 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
         else:
             p_occ = profile.occupation.strip().lower()
             allowed_tokens = [t.strip() for t in req_occ.lower().replace('/', ',').split(',') if t.strip()]
-            matched = any(token in p_occ or p_occ in token for token in allowed_tokens)
+            matched = p_occ in allowed_tokens
             if not matched:
-                disqualified = True
-                reasons.append(f"Occupation '{profile.occupation}' does not match required: {req_occ}")
+                missing_info.append("occupation confirmation")
+                reasons.append(f"Confirm that your occupation meets this requirement: {req_occ}")
             else:
                 reasons.append(f"Occupation '{profile.occupation}' matches requirement")
+
+    if crit.get("other"):
+        missing_info.append("additional conditions")
+        reasons.append(f"Check these additional conditions: {crit['other']}")
 
     if disqualified:
         status_val = "not_eligible"
@@ -127,4 +131,5 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
         missing_info=missing_info,
         source=scheme.get("source_file", "unknown")
     )
+
 

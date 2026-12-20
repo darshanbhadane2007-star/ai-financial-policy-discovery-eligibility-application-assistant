@@ -1,8 +1,8 @@
 import os, pickle, re, json
 from contextlib import asynccontextmanager
 
-import joblib
-import numpy as np
+from collections import Counter
+from math import log,sqrt
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -30,28 +30,28 @@ state = {"vec": None, "mat": None, "docs": None, "low": None, "schemes": [], "gu
 resources = state  # backwards-compatible alias for tests and modules
 
 
+def normalized(counter):
+    weights = state['vec']
+    values = {w:n*weights[w] for w,n in counter.items() if w in weights}
+    length = sqrt(sum(n*n for n in values.values())) or 1
+    return {w:n/length for w,n in values.items()}
+
+
 @asynccontextmanager
 async def lifespan(app):
-    try:
-        print("Loading TF-IDF model and scheme documents...")
-        state["vec"], state["mat"] = joblib.load("tfidf.joblib")
-        with open("schemes.pkl", "rb") as f:
-            state["docs"] = pickle.load(f)
-        state["low"] = [d["text"].lower() for d in state["docs"]]
-
-        if os.path.exists(SCHEMES_JSON_PATH):
-            with open(SCHEMES_JSON_PATH, "r", encoding="utf-8") as f:
-                state["schemes"] = json.load(f)
-        if os.path.exists(EXTRACTED_JSON_PATH):
-            with open(EXTRACTED_JSON_PATH, "r", encoding="utf-8") as f:
-                extracted_list = json.load(f)
-                state["guides"] = {item["id"]: item for item in extracted_list}
-
-        print(f"Server ready. Loaded {len(state['docs'])} documents and {len(state['schemes'])} scheme rules.")
-    except Exception as e:
-        print("Failed to load search data:", e)
+    with open(SCHEMES_JSON_PATH,encoding='utf8') as f: state['schemes']=json.load(f)
+    with open(EXTRACTED_JSON_PATH,encoding='utf8') as f: guides=json.load(f)
+    names={x['id']:x['name'] for x in state['schemes']}
+    for g in guides:
+        g['name']=names.get(g['id'],g['name'].split('Are')[0].replace('\t',' '))
+        for k in ['official_link','application_steps','required_documents']:
+            g[k]=' '.join(str(g.get(k) or 'Not specified').split())
+    state['guides']={x['id']:x for x in guides}
+    state['docs']=[{'source':x['source_file'],'text':x['name']+' scheme '+str(x['criteria'])+' '+state['guides'].get(x['id'],{}).get('required_documents','')} for x in state['schemes']]
+    state['mat']=[Counter(re.findall('[a-z]+',d['text'].lower())) for d in state['docs']]
+    state['vec']={w:1+log((len(state['mat'])+1)/(1+sum(w in row for row in state['mat']))) for row in state['mat'] for w in row}
+    state['mat'] = [normalized(row) for row in state['mat']]
     yield
-
 
 app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
 origins = [o.strip().rstrip("/") for o in
@@ -77,11 +77,22 @@ class SchemeGuideResponse(BaseModel):
     application_steps: str
 
 
+@app.get("/api/health")
 @app.get("/health")
 def health():
     docs = state["docs"]
+    if not docs or not state["vec"] or not state["schemes"] or not state["guides"]:
+        raise HTTPException(503, "Scheme data unavailable")
     return {"status": "ok", "model_loaded": docs is not None,
             "index_size": len(docs) if docs else 0}
+
+
+@app.get("/api/v1/schemes")
+def catalog():
+    health()
+    return {"schemes": [{"schemeId": item["id"], "name": item["name"],
+                         "category": ", ".join(item["criteria"].get("states") or [])}
+                        for item in state["schemes"]]}
 
 
 @app.post("/api/v1/search")
@@ -91,24 +102,22 @@ def search(req: SearchRequest):
     ql = req.profile.lower()
     words = set(re.findall(r"[a-z]+", ql))
     extra = " ".join(v for k, v in EXPAND.items() if k in words)
-    q = state["vec"].transform([f"{req.profile} {extra}"])
-    scores = (state["mat"] @ q.T).toarray().ravel()
-    for s in STATES:  # shortcut: only boosts, so central schemes still appear; upgrade to filters if needed
-        if s.lower() in ql:
-            pat = re.compile(rf"\b{re.escape(s.lower())}\b")
-            mask = np.fromiter((bool(pat.search(t)) for t in state["low"]),
-                               dtype=bool, count=len(state["low"]))
-            scores = scores * np.where(mask, 2.0, 1.0)
+    q=normalized(Counter(re.findall('[a-z]+',ql+' '+extra)))
+    scores=[sum(q.get(k,0)*v for k,v in row.items()) for row in state['mat']]
     matches, seen = [], set()
-    for i in scores.argsort()[::-1]:
+    for i in sorted(range(len(scores)),key=lambda i:-scores[i]):
         if scores[i] <= 0 or len(matches) == 5:
             break
         d = state["docs"][i]
         if d["source"] in seen:
             continue
         seen.add(d["source"])
+        criteria = state["schemes"][i]["criteria"]
+        fields = {"occupation":"Occupation", "max_annual_income":"Annual income limit (INR)", "min_age":"Minimum age", "max_age":"Maximum age", "other":"Other conditions"}
+        summary = " · ".join(label + ": " + str(criteria[key]) for key,label in fields.items() if criteria.get(key) is not None)
         matches.append({"rank": len(matches) + 1, "score": round(float(scores[i]), 4),
-                        "source": d["source"], "preview": d["text"][:400]})
+                        "scheme_id": state["schemes"][i]["id"], "name": state["schemes"][i]["name"],
+                        "source": d["source"], "preview": ("Scheme criteria · " + (summary or "See the guide for details"))[:400]})
     return {"query": req.profile, "matches": matches}
 
 
@@ -165,3 +174,4 @@ def get_scheme_guide(scheme_id: str):
         status_code=status.HTTP_404_NOT_FOUND,
         detail=f"Scheme with ID '{scheme_id}' not found.",
     )
+

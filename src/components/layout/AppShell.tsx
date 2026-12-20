@@ -1,3 +1,4 @@
+import {getCatalog, type CatalogEntry} from '../../lib/api';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from '../../lib/router';
 import { useCase } from '../../lib/context/CaseContext';
@@ -16,10 +17,9 @@ import { LayoutDashboard, FileText, BookOpen, Scale, ShieldCheck } from 'lucide-
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home' },
-  { to: '/assessment/case-2025-0417/schemes', label: 'Schemes', icon: 'layers' },
-  { to: '/reviews', label: 'Needs review', icon: 'flag', badge: 1 },
-  { to: '/payment/history', label: 'Payments', icon: 'fileText' },
-  { to: '/settings', label: 'Settings', icon: 'gear' },
+  { to: '/assessment/new', label: 'Check eligibility', icon: 'flag' },
+  { to: '/schemes', label: 'Schemes', icon: 'layers' },
+  { to: '/reviews', label: 'Sample review', icon: 'fileText' },
 ];
 
 export function Wordmark({ compact }: { compact?: boolean }) {
@@ -59,9 +59,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Icon name={n.icon} size={18} className={isActive ? 'text-brand' : 'text-faint group-hover:text-ink'} />
             <span className="flex-1">{n.label}</span>
-            {n.badge && (
-              <span className="rounded-full bg-review-050 px-1.5 text-[11px] font-semibold text-review">{n.badge}</span>
-            )}
           </Link>
         );
       })}
@@ -117,7 +114,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const userDisplayName =
     user?.user_metadata?.full_name ||
     user?.email?.split('@')[0] ||
-    'Applicant';
+    'Guest';
 
   const userInitials = userDisplayName
     .split(' ')
@@ -127,7 +124,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
     .toUpperCase();
 
   const handleSignOut = async () => {
-    await signOut();
+    if (user) await signOut();
     navigate('/');
   };
   return (
@@ -141,81 +138,18 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
       {/* Shifting dropdown nav — hidden on small screens */}
       <div className="ml-6 hidden md:block">
-        <ShiftingDropdown>
-          <DropdownItem id="assessment" label="Assessment" icon={<LayoutDashboard size={14} />}>
-            <DropdownSection title="Start">
-              <DropdownLink
-                label="New assessment"
-                description="Upload documents and evaluate schemes"
-                icon={<FileText size={14} />}
-                href="/assessment/new"
-              />
-              <DropdownLink
-                label="Dashboard"
-                description="View all active cases"
-                icon={<LayoutDashboard size={14} />}
-                href="/dashboard"
-              />
-            </DropdownSection>
-          </DropdownItem>
-
-          <DropdownItem id="schemes" label="Schemes" icon={<BookOpen size={14} />}>
-            <DropdownSection title="Browse">
-              <DropdownLink
-                label="PMEGP"
-                description="Employment generation subsidy"
-                icon={<Scale size={14} />}
-                href="/assessment/case-2025-0417/schemes/PMEGP"
-              />
-              <DropdownLink
-                label="MUDRA Shishu"
-                description="Collateral-free micro loans"
-                icon={<Scale size={14} />}
-                href="/assessment/case-2025-0417/schemes/MUDRA"
-              />
-              <DropdownLink
-                label="Stand-Up India"
-                description="Loans for SC/ST and women"
-                icon={<Scale size={14} />}
-                href="/assessment/case-2025-0417/schemes/STANDUP"
-              />
-            </DropdownSection>
-            <DropdownDivider />
-            <DropdownSection>
-              <DropdownLink
-                label="All matched schemes"
-                icon={<BookOpen size={14} />}
-                href="/assessment/case-2025-0417/schemes"
-              />
-            </DropdownSection>
-          </DropdownItem>
-
-          <DropdownItem id="review" label="Review" icon={<ShieldCheck size={14} />}>
-            <DropdownSection title="Queue">
-              <DropdownLink
-                label="Needs review"
-                description="Cases with missing or conflicting evidence"
-                icon={<ShieldCheck size={14} />}
-                href="/reviews"
-              />
-              <DropdownLink
-                label="Application guidance"
-                description="Next steps for eligible schemes"
-                icon={<FileText size={14} />}
-                href="/assessment/case-2025-0417/guidance"
-              />
-            </DropdownSection>
-          </DropdownItem>
-        </ShiftingDropdown>
+        <nav className="flex gap-4 text-sm font-medium">
+          {NAV.map(n => <Link key={n.to} to={n.to} className="hover:text-brand">{n.label}</Link>)}
+        </nav>
       </div>
 
       {/* Global scheme search */}
-      <div className="ml-4 flex flex-1 justify-center px-1">
+      <div className="min-w-0 sm:ml-4 flex flex-1 justify-center px-1">
         <SchemeSearch />
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <button className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken" aria-label="Notifications">
+        <button className="hidden" aria-label="Notifications">
           <Icon name="bell" />
         </button>
         <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3">
@@ -229,8 +163,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         <button
           onClick={handleSignOut}
           className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken"
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={user ? "Sign out" : "Home"}
+          title={user ? "Sign out" : "Home"}
         >
           <Icon name="logout" />
         </button>
@@ -241,7 +175,9 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
 /* Global scheme search — live dropdown with keyboard nav + ⌘K */
 export function SchemeSearch() {
-  const { activeCase } = useCase();
+  const [schemes,setSchemes] = useState<CatalogEntry[]>([]);
+  const [message,setMessage] = useState('Loading schemes…');
+  useEffect(() => {getCatalog().then(list=>{setSchemes(list);setMessage('')}).catch(()=>setMessage('Scheme list unavailable. Reload to retry.'));}, []);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -250,17 +186,10 @@ export function SchemeSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const results = useMemo(() => {
-    const schemes = activeCase?.schemes ?? [];
     const term = q.trim().toLowerCase();
-    const decisionOf = (id: string): Decision | undefined =>
-      activeCase?.evaluations.find((e) => e.schemeId === id)?.decision;
-    const list = term
-      ? schemes.filter((s) =>
-          [s.name, s.ministry, s.category, s.purpose, s.schemeId].some((f) => f.toLowerCase().includes(term)),
-        )
-      : schemes;
-    return list.slice(0, 6).map((s) => ({ s, decision: decisionOf(s.schemeId) }));
-  }, [q, activeCase]);
+    return schemes.filter(s => [s.name,s.category,s.schemeId].some(field => field.toLowerCase().includes(term)))
+      .slice(0,6).map(s=>({s}));
+  }, [q, schemes]);
 
   useEffect(() => setActive(0), [q]);
 
@@ -287,10 +216,10 @@ export function SchemeSearch() {
   }, []);
 
   const go = (schemeId: string) => {
-    if (!activeCase) return;
+
     setOpen(false);
     setQ('');
-    navigate(`/assessment/${activeCase.caseId}/schemes/${schemeId}`);
+    navigate(`/schemes/${schemeId}`);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -324,17 +253,17 @@ export function SchemeSearch() {
       {open && (
         <div className="fp-fade-in absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[var(--radius)] border border-line bg-surface shadow-[var(--shadow-lift)]">
           <p className="border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
-            {q.trim() ? `${results.length} match${results.length === 1 ? '' : 'es'}` : 'Matched schemes'}
+            {q.trim() ? `${results.length} match${results.length === 1 ? '' : 'es'}` : 'Scheme directory'}
           </p>
           {results.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted">No schemes match “{q}”.</p>
+            <p className="px-3 py-6 text-center text-sm text-muted">{message || 'No schemes found.'}</p>
           ) : (
             <ul className="max-h-80 overflow-y-auto py-1">
-              {results.map(({ s, decision }, i) => (
+              {results.map(({ s }, i) => (
                 <li key={s.schemeId}>
                   <button
                     onMouseEnter={() => setActive(i)}
-                    onMouseDown={(e) => { e.preventDefault(); go(s.schemeId); }}
+                    onMouseDown={(e) => { e.preventDefault(); }}
                     onClick={() => go(s.schemeId)}
                     className={cx(
                       'flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors',
@@ -343,9 +272,9 @@ export function SchemeSearch() {
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-ink">{s.name}</span>
-                      <span className="block truncate text-xs text-muted">{s.ministry} · {s.category}</span>
+                      <span className="block truncate text-xs text-muted">{s.category}</span>
                     </span>
-                    {decision && <DecisionBadge decision={decision} />}
+                    
                   </button>
                 </li>
               ))}
@@ -439,3 +368,4 @@ export function Stepper({ current, caseId }: { current: string; caseId: string }
     </ol>
   );
 }
+

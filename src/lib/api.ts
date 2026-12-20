@@ -8,7 +8,7 @@ import type {
 } from './types';
 import { demoCase, reviewCases } from './mock/data';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,7 +21,7 @@ export interface ApiFetchOptions extends RequestInit {
  */
 export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {}, retries = 1): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
-  const timeoutMs = 65000;
+  const timeoutMs = 12000;
   const { onWakingUp, ...fetchOptions } = options;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -40,6 +40,7 @@ export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        if (response.status < 500) retries = 0;
         throw new Error(`API error ${response.status}: ${response.statusText}`);
       }
       return (await response.json()) as T;
@@ -58,6 +59,8 @@ export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {
 }
 
 export interface SchemeSearchMatch {
+  scheme_id: string;
+  name: string;
   rank: number;
   score: number;
   source: string;
@@ -126,7 +129,7 @@ export async function getSchemeGuide(schemeId: string, onWakingUp?: () => void):
 }
 
 export async function checkBackendHealth(): Promise<{ status: string; model_loaded: boolean; index_size: number }> {
-  return apiFetch<{ status: string; model_loaded: boolean; index_size: number }>('/health');
+  return apiFetch<{ status: string; model_loaded: boolean; index_size: number }>('/api/health');
 }
 
 // GET /api/v1/cases/{case_id}
@@ -193,3 +196,15 @@ export function tickJob(job: ProcessingJob): ProcessingJob {
 }
 
 export const currency = (n: number) => '₹' + n.toLocaleString('en-IN');
+
+
+export type CatalogEntry = {schemeId:string;name:string;category:string};
+let catalog: Promise<CatalogEntry[]> | undefined;
+export function getCatalog() {
+  return catalog ??= apiFetch<{schemes:CatalogEntry[]}>('/api/v1/schemes')
+    .then(data => {
+      if (!Array.isArray(data?.schemes)) throw new Error('Scheme directory unavailable')
+      return data.schemes
+    })
+    .catch(error => {catalog = undefined; throw error;});
+}
