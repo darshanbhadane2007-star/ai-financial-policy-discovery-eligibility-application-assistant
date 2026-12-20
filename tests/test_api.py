@@ -64,3 +64,22 @@ def test_search_service_unavailable():
             assert response.status_code == 503
         finally:
             resources["docs"] = saved_docs
+
+
+def test_catalog_guides():
+    with TestClient(app) as client:
+        catalog = client.get("/api/v1/schemes").json()["schemes"]
+        assert len(catalog) == len(resources["schemes"]) > 0
+        for entry in catalog:
+            guide = client.get("/api/v1/schemes/" + entry["schemeId"] + "/guide")
+            assert guide.status_code == 200
+            assert guide.json()["scheme_id"] == entry["schemeId"]
+
+
+def test_occupation_and_other_conditions():
+    from rules.engine import UserProfile, evaluate_scheme_eligibility
+    scheme = {"id": "example", "name": "Example", "criteria": {"occupation": "farmer"}}
+    assert evaluate_scheme_eligibility(scheme, UserProfile(occupation="a")).status == "unknown"
+    assert evaluate_scheme_eligibility(scheme, UserProfile(occupation="Farmer")).status == "eligible"
+    scheme["criteria"]["other"] = "Must own farmland"
+    assert evaluate_scheme_eligibility(scheme, UserProfile(occupation="Farmer")).status == "unknown"

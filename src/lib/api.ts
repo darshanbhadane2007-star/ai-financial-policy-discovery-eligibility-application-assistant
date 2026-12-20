@@ -21,7 +21,7 @@ export interface ApiFetchOptions extends RequestInit {
  */
 export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {}, retries = 1): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
-  const timeoutMs = 65000;
+  const timeoutMs = 12000;
   const { onWakingUp, ...fetchOptions } = options;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -40,6 +40,7 @@ export async function apiFetch<T>(endpoint: string, options: ApiFetchOptions = {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        if (response.status < 500) retries = 0;
         throw new Error(`API error ${response.status}: ${response.statusText}`);
       }
       return (await response.json()) as T;
@@ -196,3 +197,11 @@ export function tickJob(job: ProcessingJob): ProcessingJob {
 
 export const currency = (n: number) => '₹' + n.toLocaleString('en-IN');
 
+
+export type CatalogEntry = {schemeId:string;name:string;category:string};
+let catalog: Promise<CatalogEntry[]> | undefined;
+export function getCatalog() {
+  return catalog ??= apiFetch<{schemes:CatalogEntry[]}>('/api/v1/schemes')
+    .then(data => data.schemes)
+    .catch(error => {catalog = undefined; throw error;});
+}

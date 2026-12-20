@@ -30,6 +30,13 @@ state = {"vec": None, "mat": None, "docs": None, "low": None, "schemes": [], "gu
 resources = state  # backwards-compatible alias for tests and modules
 
 
+def normalized(counter):
+    weights = state['vec']
+    values = {w:n*weights[w] for w,n in counter.items() if w in weights}
+    length = sqrt(sum(n*n for n in values.values())) or 1
+    return {w:n/length for w,n in values.items()}
+
+
 @asynccontextmanager
 async def lifespan(app):
     with open(SCHEMES_JSON_PATH,encoding='utf8') as f: state['schemes']=json.load(f)
@@ -43,6 +50,7 @@ async def lifespan(app):
     state['docs']=[{'source':x['source_file'],'text':x['name']+' scheme '+str(x['criteria'])+' '+state['guides'].get(x['id'],{}).get('required_documents','')} for x in state['schemes']]
     state['mat']=[Counter(re.findall('[a-z]+',d['text'].lower())) for d in state['docs']]
     state['vec']={w:1+log((len(state['mat'])+1)/(1+sum(w in row for row in state['mat']))) for row in state['mat'] for w in row}
+    state['mat'] = [normalized(row) for row in state['mat']]
     yield
 
 app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
@@ -73,8 +81,18 @@ class SchemeGuideResponse(BaseModel):
 @app.get("/health")
 def health():
     docs = state["docs"]
+    if not docs or not state["vec"] or not state["schemes"] or not state["guides"]:
+        raise HTTPException(503, "Scheme data unavailable")
     return {"status": "ok", "model_loaded": docs is not None,
             "index_size": len(docs) if docs else 0}
+
+
+@app.get("/api/v1/schemes")
+def catalog():
+    health()
+    return {"schemes": [{"schemeId": item["id"], "name": item["name"],
+                         "category": ", ".join(item["criteria"].get("states") or [])}
+                        for item in state["schemes"]]}
 
 
 @app.post("/api/v1/search")
@@ -84,13 +102,8 @@ def search(req: SearchRequest):
     ql = req.profile.lower()
     words = set(re.findall(r"[a-z]+", ql))
     extra = " ".join(v for k, v in EXPAND.items() if k in words)
-    weights=state['vec']
-    def normalized(counter):
-        values={w:n*weights[w] for w,n in counter.items() if w in weights}
-        length=sqrt(sum(n*n for n in values.values())) or 1
-        return {w:n/length for w,n in values.items()}
     q=normalized(Counter(re.findall('[a-z]+',ql+' '+extra)))
-    scores=[sum(q.get(k,0)*v for k,v in normalized(row).items()) for row in state['mat']]
+    scores=[sum(q.get(k,0)*v for k,v in row.items()) for row in state['mat']]
     matches, seen = [], set()
     for i in sorted(range(len(scores)),key=lambda i:-scores[i]):
         if scores[i] <= 0 or len(matches) == 5:

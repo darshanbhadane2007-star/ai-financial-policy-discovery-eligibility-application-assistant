@@ -3,7 +3,7 @@ import { Card, Button, Badge, Alert, Icon, cx } from '../ui';
 import {
   searchSchemes,
   checkEligibility,
-  getSchemeGuide,
+  getSchemeGuide, getCatalog, type CatalogEntry,
   type SchemeSearchMatch,
   type SchemeEligibilityResult,
   type SchemeGuideResponse,
@@ -16,8 +16,8 @@ const INDIAN_STATES = [
   'Punjab', 'Bihar', 'Uttar Pradesh', 'Karnataka', 'Delhi'
 ];
 
-export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:number}}) {
-  const [activeTab, setActiveTab] = useState<'search' | 'eligibility' | 'guide'>('eligibility');
+export function AiDiscoveryAssistant({topic,guides,sid}: {guides?:boolean;sid?:string;topic?: {query:string;version:number}}) {
+  const [activeTab, setActiveTab] = useState<'search' | 'eligibility' | 'guide'> (guides ? 'guide' : 'eligibility');
 
   // Search State
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,14 +27,7 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
   const [searchError, setSearchError] = useState<string | null>(null);
 
   // Eligibility Form State
-  const [profile, setProfile] = useState<UserEligibilityRequest>({
-    age: 45,
-    annual_income: 180000,
-    state: 'Maharashtra',
-    gender: 'Male',
-    category: 'General',
-    occupation: 'farmer'
-  });
+  const [profile, setProfile] = useState<UserEligibilityRequest>({});
   const [eligLoading, setEligLoading] = useState(false);
   const [eligWaking, setEligWaking] = useState(false);
   const [eligResults, setEligResults] = useState<SchemeEligibilityResult[]>([]);
@@ -42,7 +35,13 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
   const [eligError, setEligError] = useState<string | null>(null);
 
   // Guide State
-  const [selectedSchemeId, setSelectedSchemeId] = useState('bhausaheb-fundkar');
+  const [selectedSchemeId, setSelectedSchemeId] = useState('');
+  const [catalog,setCatalog] = useState<CatalogEntry[]>([]);
+  const guideVersion = useRef(0);
+  useEffect(() => {
+    getCatalog().then(setCatalog).catch(()=>setGuideError('Scheme directory unavailable. Please reload.'));
+    if(sid) void handleLoadGuide(sid);
+  },[sid]);
   const [guideLoading, setGuideLoading] = useState(false);
   const [guideWaking, setGuideWaking] = useState(false);
   const [guideData, setGuideData] = useState<SchemeGuideResponse | null>(null);
@@ -95,6 +94,8 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
   };
 
   const handleLoadGuide = async (schemeId: string) => {
+    const version = ++guideVersion.current;
+    setGuideData(null);
     setSelectedSchemeId(schemeId);
     setActiveTab('guide');
     setGuideLoading(true);
@@ -102,11 +103,11 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
     setGuideError(null);
     try {
       const res = await getSchemeGuide(schemeId, () => setGuideWaking(true));
-      setGuideData(res);
+      if(version === guideVersion.current) setGuideData(res);
     } catch (err: any) {
-      setGuideError(err.message || 'Failed to load scheme application guide.');
+      if(version === guideVersion.current) setGuideError(err.message || 'Failed to load scheme application guide.');
     } finally {
-      setGuideLoading(false);
+      if(version === guideVersion.current) setGuideLoading(false);
       setGuideWaking(false);
     }
   };
@@ -125,7 +126,7 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
             </h3>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Search by topic, check a sample profile or read an application guide.
+            Search by topic, check your details or read an application guide.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
@@ -170,8 +171,8 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
         <div>
           <form onSubmit={handleEligibility} className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Age (years)</label>
-              <input
+              <label htmlFor="Age" className="block text-xs font-semibold uppercase tracking-wider text-muted">Age (years)</label>
+              <input id="Age"
                 type="number"
                 min={0}
                 max={120}
@@ -181,8 +182,8 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Annual Income (₹)</label>
-              <input
+              <label htmlFor="Ann" className="block text-xs font-semibold uppercase tracking-wider text-muted">Annual Income (₹)</label>
+              <input id="Ann"
                 type="number"
                 min={0}
                 value={profile.annual_income ?? ''}
@@ -191,8 +192,8 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">State</label>
-              <select
+              <label htmlFor="Sta" className="block text-xs font-semibold uppercase tracking-wider text-muted">State</label>
+              <select id="Sta"
                 value={profile.state ?? ''}
                 onChange={(e) => setProfile({ ...profile, state: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -204,8 +205,8 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
-              <select
+              <label htmlFor="Gen" className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
+              <select id="Gen"
                 value={profile.gender ?? ''}
                 onChange={(e) => setProfile({ ...profile, gender: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -216,21 +217,21 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Social Category</label>
-              <select
+              <label htmlFor="Soc" className="block text-xs font-semibold uppercase tracking-wider text-muted">Social Category</label>
+              <select id="Soc"
                 value={profile.category ?? ''}
                 onChange={(e) => setProfile({ ...profile, category: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               >
-                <option value="General">General</option>
+                <option value="">Select category</option><option value="General">General</option>
                 <option value="OBC">OBC</option>
                 <option value="SC">SC (Scheduled Caste)</option>
                 <option value="ST">ST (Scheduled Tribe)</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Occupation</label>
-              <input
+              <label htmlFor="Occ" className="block text-xs font-semibold uppercase tracking-wider text-muted">Occupation</label>
+              <input id="Occ"
                 type="text"
                 placeholder="e.g. farmer, student, agricultural labourer"
                 value={profile.occupation ?? ''}
@@ -240,7 +241,7 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
             </div>
             <div className="sm:col-span-2 lg:col-span-3">
               <Button type="submit" disabled={eligLoading} className="w-full sm:w-auto">
-                {eligLoading ? 'Evaluating rules...' : 'Evaluate 20 Verified Schemes'}
+                {eligLoading ? 'Evaluating rules...' : 'Check eligibility'}
               </Button>
             </div>
           </form>
@@ -284,10 +285,11 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
                           r.status === 'unknown' && 'bg-review/10 text-review-text'
                         )}
                       >
-                        {r.status.replace('_', ' ')}
+                        {r.status === 'unknown' ? 'Check details' : r.status.replace('_', ' ')}
                       </span>
                     </div>
                     <ul className="mt-2 space-y-1 text-xs text-muted">
+                      {r.missing_info.length > 0 && <li>Check: {r.missing_info.join(", ")}</li>}
                       {r.reasons.map((rs, idx) => (
                         <li key={idx} className="flex items-start gap-1">
                           <span>•</span>
@@ -369,24 +371,10 @@ export function AiDiscoveryAssistant({topic}: {topic?: {query:string;version:num
         <div>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-muted">Choose Scheme:</span>
-            {[
-              { id: 'bhausaheb-fundkar', label: 'Bhausaheb Fundkar (MH)' },
-              { id: 'faspalscf', label: 'Land Purchase Scheme (GJ)' },
-              { id: 'aaby', label: 'Aam Aadmi Bima Yojana' },
-              { id: 'aaas-assam', label: 'Atal Amrit Abhiyan (AS)' },
-              { id: 'dr', label: 'Diggy Scheme (RJ)' }
-            ].map((s) => (
-              <button
-                key={s.id}
-                onClick={() => handleLoadGuide(s.id)}
-                className={cx(
-                  'rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors',
-                  selectedSchemeId === s.id ? 'bg-ink text-white' : 'bg-surface-sunken text-ink-700 hover:bg-line'
-                )}
-              >
-                {s.label}
-              </button>
-            ))}
+            <select className="min-w-0 w-full rounded-lg border border-line p-3 text-sm" aria-label="Scheme" value={selectedSchemeId} onChange={e=>handleLoadGuide(e.target.value)}>
+              <option value="" disabled>Choose a scheme</option>
+              {catalog.map(s=><option key={s.schemeId} value={s.schemeId}>{s.name}</option>)}
+            </select>
           </div>
 
           {guideWaking && (
