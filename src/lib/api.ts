@@ -8,7 +8,7 @@ import type {
 } from './types';
 import { demoCase, reviewCases } from './mock/data';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -126,7 +126,7 @@ export async function getSchemeGuide(schemeId: string, onWakingUp?: () => void):
 }
 
 export async function checkBackendHealth(): Promise<{ status: string; model_loaded: boolean; index_size: number }> {
-  return apiFetch<{ status: string; model_loaded: boolean; index_size: number }>('/health');
+  return apiFetch<{ status: string; model_loaded: boolean; index_size: number }>('/api/health');
 }
 
 // GET /api/v1/cases/{case_id}
@@ -193,3 +193,4 @@ export function tickJob(job: ProcessingJob): ProcessingJob {
 }
 
 export const currency = (n: number) => '₹' + n.toLocaleString('en-IN');
+

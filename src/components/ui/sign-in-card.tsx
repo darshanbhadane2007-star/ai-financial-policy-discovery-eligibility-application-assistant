@@ -75,8 +75,8 @@ export function SignInCard() {
     setIsLoading(true);
     setAuthError(null);
     try {
-      const targetEmail = email.trim() || 'applicant@example.com';
-      const targetPass = password || 'Password123!';
+      const targetEmail = email.trim();
+      const targetPass = password;
       const { error } = isSignUp
         ? await signUpWithEmail(targetEmail, targetPass)
         : await signInWithEmail(targetEmail, targetPass);
@@ -131,15 +131,15 @@ export function SignInCard() {
       {/* Full Screen Image Carousel */}
       <div className="absolute inset-0 z-0">
         <AnimatePresence mode="popLayout">
-          <motion.img
+          <motion.div
             key={currentImageIndex}
-            src={images[currentImageIndex]}
+            style={{background:'radial-gradient(ellipse at 26% 35%,#17695d,transparent 62%),linear-gradient(145deg,#0b2635,#040b12)'}}
             initial={{ opacity: 0, scale: 1.05 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 1.5, ease: 'easeInOut' }}
             className="absolute inset-0 h-full w-full object-cover"
-            alt="Background"
+
           />
         </AnimatePresence>
         {/* Subtle overlay for text readability only */}
@@ -156,7 +156,7 @@ export function SignInCard() {
           <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
             Sign in
           </button>
-          <button onClick={() => setIsModalOpen(true)} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
+          <button onClick={() => {setIsSignUp(true);setIsModalOpen(true)}} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
             Sign up
           </button>
         </div>
@@ -164,7 +164,7 @@ export function SignInCard() {
 
       {/* Titles over the image */}
       <div className="absolute bottom-1/4 left-0 right-0 z-10 px-6 text-center lg:bottom-1/3">
-        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">SchemeGuide</h1>
+        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">SchemeGuide</h1><a href="/explore" className="inline-block rounded-full bg-emerald-500 text-white px-6 py-3 mt-6">Explore schemes →</a>
         <p className="mx-auto mt-4 max-w-lg text-base font-medium text-emerald-50 drop-shadow-md sm:text-lg">
           Financial Policy Discovery &amp; Application Assistant
         </p>
@@ -530,7 +530,7 @@ export function SignInCard() {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   type="button"
-                  onClick={handleGoogleSignIn}
+                  onClick={()=>setAuthError('Google login is unavailable. Use email and password.')}
                   disabled={isLoading}
                   className="group/google relative w-full"
                 >
@@ -584,3 +584,4 @@ export function SignInCard() {
     </div>
   );
 }
+

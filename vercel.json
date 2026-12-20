@@ -1,12 +1,1 @@
-{
-  "framework": "vite",
-  "buildCommand": "pnpm build",
-  "outputDirectory": "dist",
-  "cleanUrls": true,
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
-  ]
-}
+{"buildCommand":"npm run build","outputDirectory":"dist","functions":{"api/index.py":{"includeFiles":"rules/**"}},"rewrites":[{"source":"/api/(.*)","destination":"/api/index"},{"source":"/(.*)","destination":"/index.html"}]}

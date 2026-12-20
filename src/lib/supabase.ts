@@ -105,6 +105,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
     localStorage.setItem('schemeguide_token', data.session.access_token);
   }
 
+  if (!error && !data.session) return { user: null, error: new Error('Check your email for verification, then return here to sign in.') };
   return { user: data.user, error };
 }
 
@@ -126,6 +127,7 @@ export async function signUpWithEmail(email: string, password: string): Promise<
     localStorage.setItem('schemeguide_token', data.session.access_token);
   }
 
+  if (!error && !data.session) return { user: null, error: new Error('Check your email for verification, then return here to sign in.') };
   return { user: data.user, error };
 }
 
@@ -141,4 +143,5 @@ export async function signOutUser(): Promise<{ error: Error | null }> {
   }
   return { error: null };
 }
+
 
