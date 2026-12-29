@@ -131,3 +131,51 @@ def test_schemes_catalog_and_stats():
         matches = search_res.json()["matches"]
         assert len(matches) >= 1
         assert any(m.get("scheme_id") for m in matches)
+
+
+def test_ready_and_request_id():
+    with TestClient(app) as client:
+        res = client.get("/ready", headers={"X-Request-Id": "req-trace-123"})
+        assert res.status_code == 200
+        assert res.headers.get("x-request-id") == "req-trace-123"
+        assert res.json()["status"] == "ready"
+
+        saved_schemes = resources["schemes"]
+        try:
+            resources["schemes"] = []
+            not_ready = client.get("/ready")
+            assert not_ready.status_code == 503
+        finally:
+            resources["schemes"] = saved_schemes
+
+
+def test_eligibility_string_criteria_and_boundaries():
+    from rules.engine import UserProfile, evaluate_scheme_eligibility
+
+    scheme = {
+        "id": "boundary-test",
+        "name": "Boundary Test Scheme",
+        "source_file": "unit-test",
+        "criteria": {
+            "min_age": 18,
+            "max_age": 60,
+            "max_annual_income": 200000,
+            "states": "Maharashtra",
+            "category": "SC",
+        },
+    }
+    ok = evaluate_scheme_eligibility(
+        scheme, UserProfile(age=18, annual_income=200000, state="maharashtra", category="sc")
+    )
+    assert ok.status == "eligible"
+
+    too_old = evaluate_scheme_eligibility(
+        scheme, UserProfile(age=61, annual_income=100000, state="Maharashtra", category="SC")
+    )
+    assert too_old.status == "not_eligible"
+
+    missing = evaluate_scheme_eligibility(scheme, UserProfile(age=25))
+    assert missing.status == "unknown"
+    assert "annual_income" in missing.missing_info
+    assert "state" in missing.missing_info
+    assert "category" in missing.missing_info
