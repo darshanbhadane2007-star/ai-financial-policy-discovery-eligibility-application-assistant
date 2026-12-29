@@ -23,21 +23,45 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function isTokenExpired(token?: string): boolean {
+  if (!token) return true;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number };
+    return typeof payload.exp === 'number' && payload.exp <= Math.floor(Date.now() / 1000);
+  } catch {
+    return true;
+  }
+}
+
+function isLegacyDemoToken(token?: string): boolean {
+  return !token || token === 'demo-google-token';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 1. Check local session
+    // 1. Check local session (drop legacy demo tokens & expired JWTs on boot)
     if (!isSupabaseConfigured) {
       const stored = localStorage.getItem('schemeguide_session');
       if (stored) {
         try {
           const parsed = JSON.parse(stored) as Session;
-          setSession(parsed);
-          setUser(parsed.user);
-        } catch {}
+          if (!isLegacyDemoToken(parsed.access_token) && !isTokenExpired(parsed.access_token)) {
+            setSession(parsed);
+            setUser(parsed.user);
+          } else {
+            localStorage.removeItem('schemeguide_session');
+            localStorage.removeItem('schemeguide_token');
+          }
+        } catch {
+          localStorage.removeItem('schemeguide_session');
+          localStorage.removeItem('schemeguide_token');
+        }
       }
       setLoading(false);
 
