@@ -12,10 +12,12 @@ export const YOUPI_MERCHANT_ID =
   process.env.YOUPI_MERCHANT_ID || '00000000-0000-0000-0000-000000000001';
 
 export const YOUPI_MERCHANT_KEY =
-  process.env.YOUPI_MERCHANT_KEY || 'aa817da510e5555a75bd77158d53aec6770d9139f18dd5318027c92525a50864';
+  process.env.YOUPI_MERCHANT_KEY ||
+  (process.env.NODE_ENV === 'production' ? '' : 'dev-sandbox-youpi-key');
 
 export const YOUPI_WEBHOOK_SECRET =
-  process.env.YOUPI_WEBHOOK_SECRET || 'aa817da510e5555a75bd77158d53aec6770d9139f18dd5318027c92525a50864';
+  process.env.YOUPI_WEBHOOK_SECRET ||
+  (process.env.NODE_ENV === 'production' ? '' : 'dev-sandbox-youpi-webhook-secret');
 
 export const YOUPI_PAYEE_VPA = process.env.YOUPI_PAYEE_VPA || 'merchant@upi';
 export const YOUPI_PAYEE_NAME = process.env.YOUPI_PAYEE_NAME || 'SchemeGuide';
@@ -126,7 +128,7 @@ export function verifyYoupiWebhookSignature(
   rawBody: Buffer | string,
   signatureHeader: string
 ): boolean {
-  if (!signatureHeader) return false;
+  if (!signatureHeader || !YOUPI_WEBHOOK_SECRET) return false;
   const cleanSig = signatureHeader.replace(/^sha256=/i, '').trim();
 
   const bodyBuf = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody, 'utf8');
@@ -143,8 +145,11 @@ export function verifyYoupiWebhookSignature(
     }
   } catch {}
 
-  // Allow test signature in local dev/testing
-  if (cleanSig === 'mock_valid_signature' || cleanSig.startsWith('sig_test_')) {
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.ALLOW_PAYMENT_SANDBOX_MOCKS === 'true' &&
+    (cleanSig === 'mock_valid_signature' || cleanSig.startsWith('sig_test_'))
+  ) {
     return true;
   }
 

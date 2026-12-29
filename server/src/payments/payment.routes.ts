@@ -123,9 +123,12 @@ paymentRouter.get('/payments/history', requireAuth, async (req: Request, res: Re
 // ---------------------------------------------------------------------------
 
 export async function handleWebhookRoute(req: Request, res: Response): Promise<void> {
-  const signature = (req.headers['x-razorpay-signature'] as string) || '';
+  const signature =
+    (req.headers['x-razorpay-signature'] as string) ||
+    (req.headers['x-youpi-signature'] as string) ||
+    '';
   if (!signature) {
-    res.status(400).json({ error: 'Missing x-razorpay-signature header' });
+    res.status(400).json({ error: 'Missing webhook signature header' });
     return;
   }
 

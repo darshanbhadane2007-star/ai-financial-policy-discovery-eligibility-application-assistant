@@ -9,11 +9,24 @@ import { paymentRouter, handleWebhookRoute } from './payments/payment.routes';
 
 const app = express();
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 app.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'DENY');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
-app.use(cors({ origin: process.env.FRONTEND_URL || '*' }));
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+app.use(
+  cors({
+    origin: allowedOrigins.length > 0 ? allowedOrigins : process.env.NODE_ENV === 'production' ? false : '*',
+  })
+);
 
 // Webhook route MUST receive raw body for HMAC cryptographic verification
 app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json' }), handleWebhookRoute);

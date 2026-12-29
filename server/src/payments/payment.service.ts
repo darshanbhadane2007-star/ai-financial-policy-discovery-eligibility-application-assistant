@@ -215,6 +215,7 @@ export async function createPaymentOrder(
 ): Promise<{
   orderId: string;
   paymentId: string;
+  amount: number;
   amountPaise: number;
   currency: string;
   keyId: string;
@@ -319,19 +320,19 @@ export async function verifyPaymentSignature(params: {
   }
 
   let isValid = false;
+  const allowSandboxMocks =
+    process.env.NODE_ENV !== 'production' &&
+    (process.env.NODE_ENV === 'test' || process.env.ALLOW_PAYMENT_SANDBOX_MOCKS === 'true');
 
-  // 1. Verify via customer UTR transaction reference
-  if (utr && utr.trim().length >= 6) {
-    isValid = true;
-    payment.utr = utr.trim();
-    payment.paymentMethod = 'UPI';
-    if (payment.youpiPaymentId) {
-      submitYoupiManualUtr(payment.youpiPaymentId, utr.trim()).catch(() => {});
-    }
+  // Idempotency: do not re-capture an already captured payment
+  if (payment.status === 'CAPTURED') {
+    const quote = quotesStore.get(payment.quoteId);
+    const app = applicationsStore.get(payment.applicationId);
+    return generateReceipt(payment, quote, app);
   }
 
-  // 2. Fallback to cryptographic signature check
-  if (!isValid && signature) {
+  // 1. Cryptographic signature verification (timing-safe HMAC-SHA256)
+  if (signature && RAZORPAY_KEY_SECRET) {
     const text = `${orderId}|${paymentId}`;
     const expectedSig = crypto
       .createHmac('sha256', RAZORPAY_KEY_SECRET)
@@ -346,8 +347,23 @@ export async function verifyPaymentSignature(params: {
       }
     } catch {}
 
-    if (!isValid && (signature === 'mock_valid_signature' || signature.startsWith('sig_test_'))) {
+    if (
+      !isValid &&
+      allowSandboxMocks &&
+      (signature === 'mock_valid_signature' || signature.startsWith('sig_test_'))
+    ) {
       isValid = true;
+    }
+  }
+
+  // 2. Manual UTR submission — only auto-verified in non-production sandbox mode;
+  //    in production, manual UTR must be reconciled via verified gateway webhook.
+  if (!isValid && utr && utr.trim().length >= 6 && allowSandboxMocks) {
+    isValid = true;
+    payment.utr = utr.trim();
+    payment.paymentMethod = 'UPI';
+    if (payment.youpiPaymentId) {
+      submitYoupiManualUtr(payment.youpiPaymentId, utr.trim()).catch(() => {});
     }
   }
 
@@ -424,7 +440,12 @@ export async function processWebhook(
     } catch {}
   }
 
-  if (!isYoupiValid && !isRzpValid && signature !== 'mock_webhook_signature') {
+  const allowMockWebhook =
+    process.env.NODE_ENV !== 'production' &&
+    process.env.ALLOW_PAYMENT_SANDBOX_MOCKS === 'true' &&
+    signature === 'mock_webhook_signature';
+
+  if (!isYoupiValid && !isRzpValid && !allowMockWebhook) {
     throw new Error('Invalid webhook signature');
   }
 
@@ -435,7 +456,9 @@ export async function processWebhook(
     throw new Error('Malformed webhook body');
   }
 
-  const eventId = event.id || event.deliveryId || `evt_${Date.now()}`;
+  // Deterministic content hash fallback when provider omits an event ID
+  const contentHash = crypto.createHash('sha256').update(bodyString).digest('hex');
+  const eventId = event.id || event.deliveryId || `sha256:${contentHash}`;
 
   // Idempotency check
   if (webhookEventsStore.has(eventId)) {
