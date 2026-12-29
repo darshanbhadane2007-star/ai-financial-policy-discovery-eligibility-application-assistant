@@ -61,7 +61,33 @@ export interface SchemeSearchMatch {
   rank: number;
   score: number;
   source: string;
+  scheme_id?: string | null;
   preview: string;
+}
+
+export interface SchemeCatalogItem {
+  id: string;
+  name: string;
+  source_file?: string | null;
+  official_link?: string | null;
+  states?: string[] | null;
+}
+
+export interface SchemeCatalogResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  items: SchemeCatalogItem[];
+}
+
+export interface SchemeStatsResponse {
+  total_schemes: number;
+  total_guides: number;
+  index_size: number;
+  with_documents: number;
+  with_application_steps: number;
+  with_official_link: number;
+  states: string[];
 }
 
 export interface SchemeSearchResponse {
@@ -127,6 +153,20 @@ export async function getSchemeGuide(schemeId: string, onWakingUp?: () => void):
 
 export async function checkBackendHealth(): Promise<{ status: string; model_loaded: boolean; index_size: number }> {
   return apiFetch<{ status: string; model_loaded: boolean; index_size: number }>('/health');
+}
+
+export async function listSchemes(params: { q?: string; state?: string; limit?: number; offset?: number } = {}): Promise<SchemeCatalogResponse> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set('q', params.q);
+  if (params.state) qs.set('state', params.state);
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.offset) qs.set('offset', String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch<SchemeCatalogResponse>(`/api/v1/schemes${suffix}`);
+}
+
+export async function getSchemesStats(): Promise<SchemeStatsResponse> {
+  return apiFetch<SchemeStatsResponse>('/api/v1/schemes/stats');
 }
 
 // GET /api/v1/cases/{case_id}
