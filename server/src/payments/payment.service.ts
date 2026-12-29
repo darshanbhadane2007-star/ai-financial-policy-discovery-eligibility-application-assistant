@@ -478,6 +478,16 @@ export async function processWebhook(
       event.event === 'payment.captured' ||
       event.event === 'order.paid'
     ) {
+      const entity = event.payload?.payment?.entity;
+      const webhookAmount = entity?.amount ?? event.amountPaise;
+      const webhookCurrency = entity?.currency ?? event.currency;
+      if (webhookAmount !== undefined && Number(webhookAmount) !== payment.amountPaise) {
+        throw new Error('Webhook amount mismatch');
+      }
+      if (webhookCurrency !== undefined && webhookCurrency !== payment.currency) {
+        throw new Error('Webhook currency mismatch');
+      }
+
       payment.status = 'CAPTURED';
       payment.paymentMethod = event.method || 'UPI';
       payment.utr = event.utr || payment.utr;
