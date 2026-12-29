@@ -4,6 +4,7 @@ import {
   supabase,
   isSupabaseConfigured,
   signInWithGoogle,
+  signInWithGoogleCredential,
   signInWithEmail,
   signUpWithEmail,
   signOutUser,
@@ -14,6 +15,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
+  signInWithGoogleCredential: (credential: string) => Promise<{ user: User | null; error: Error | null }>;
   signInWithEmail: (e: string, p: string) => Promise<{ user: User | null; error: Error | null }>;
   signUpWithEmail: (e: string, p: string) => Promise<{ user: User | null; error: Error | null }>;
   signOut: () => Promise<{ error: Error | null }>;
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         loading,
         signInWithGoogle,
+        signInWithGoogleCredential,
         signInWithEmail,
         signUpWithEmail,
         signOut: signOutUser,
