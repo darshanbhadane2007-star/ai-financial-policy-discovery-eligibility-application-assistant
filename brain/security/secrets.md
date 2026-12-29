@@ -1,181 +1,98 @@
 # Secrets Management Assessment — SchemeGuide
 
-> **Assessment date:** 2026-10-20
-> **Scope:** Full project codebase
-> **Architecture class:** Client-side SPA — no backend, no database, no real API
+> **Assessment date:** 2026-12-29  
+> **Scope:** Full repository (no actual secret values are printed or copied in this document)
 
 ---
 
 ## 1. Where Secrets Are Expected
 
-This project currently has **no real secrets** because it is a client-side prototype with hardcoded mock data. However, the architecture has several locations where secrets **would be expected** if the project transitions to production:
-
-| Location | Secret Type | Current State | Production Expectation |
-|----------|-------------|---------------|------------------------|
-| `.env` / `.env.*` files | API keys, backend URLs, auth secrets | **Do not exist** — no `.env` file in the repository | Will be needed for backend API endpoints, OAuth client IDs |
-| `site.json` (`analytics.googleAnalyticsId`) | Google Analytics measurement ID | **Empty** — `site.json` is `{}` | Would contain GA4 measurement ID (semi-secret) |
-| Backend API auth tokens | JWT, session tokens, API keys | **N/A** — no backend exists | Critical for any real deployment |
-| OAuth/SSO credentials | Google OAuth client ID/secret | **N/A** — Google Sign-In button is non-functional in `SignInCard.tsx` | Will be needed if Google SSO is implemented |
-| Environment variables (`process.env`) | Platform config | `FIGMA_PUBLIC_URL`, `FIGMA_DEV_SERVER_HOST`, `PORT` — non-sensitive build/deploy config in `vite.config.ts` | May expand to include backend secrets |
-
----
-
-## 2. Environment/Configuration Handling
-
-### Current Implementation (`vite.config.ts`)
-
-```typescript
-base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/',
-server: {
-  host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',
-  port: parseInt(process.env.PORT || '8443'),
-},
-```
-
-**Analysis:**
-- These are **build-time deployment configuration variables**, not secrets
-- `FIGMA_PUBLIC_URL` — public path prefix for deployment
-- `FIGMA_DEV_SERVER_HOST` / `PORT` — development server binding
-- **No secret values** are read from environment
-
-### Vite Prefix Behavior
-
-Vite only exposes variables prefixed with `VITE_` to the client bundle. This project:
-- Does not define any `VITE_*` variables
-- Does not use `import.meta.env` anywhere in source code
-- **No environment variables leak to the client bundle**
+| Variable Name | Service / File | Type | Required in Prod |
+|---|---|---|---|
+| `DATABASE_URL` | `server/src/db.ts` | PostgreSQL connection string (credentials) | **Yes** |
+| `SUPABASE_URL` | `server/src/middleware/auth.ts` | Supabase project URL | **Yes** (or `SUPABASE_JWT_SECRET`) |
+| `SUPABASE_ANON_KEY` | `server/src/middleware/auth.ts` | Supabase public anon key | **Yes** (if using REST verify) |
+| `SUPABASE_JWT_SECRET` | `server/src/middleware/auth.ts` | HS256 JWT signing secret | **Recommended** |
+| `RAZORPAY_KEY_ID` | `server/src/payments/razorpay.ts` | Razorpay API key ID | **Yes** (if Razorpay enabled) |
+| `RAZORPAY_KEY_SECRET` | `server/src/payments/razorpay.ts` | Razorpay secret key | **Yes** |
+| `RAZORPAY_WEBHOOK_SECRET` | `server/src/payments/razorpay.ts` | Razorpay webhook HMAC secret | **Yes** |
+| `YOUPI_MERCHANT_ID` | `server/src/payments/youpi.ts` | YouPI merchant UUID | **Yes** (if YouPI enabled) |
+| `YOUPI_MERCHANT_KEY` | `server/src/payments/youpi.ts` | YouPI merchant API key | **Yes** (if YouPI enabled) |
+| `YOUPI_WEBHOOK_SECRET` | `server/src/payments/youpi.ts` | YouPI webhook HMAC secret | **Yes** (if YouPI enabled) |
+| `ALLOWED_ORIGINS` / `FRONTEND_URL` | `main.py`, `server/src/index.ts` | CORS allowlist (non-secret config) | **Yes** |
+| `VITE_SUPABASE_URL` | `src/lib/supabase.ts` | Frontend public Supabase URL | **Yes** |
+| `VITE_SUPABASE_ANON_KEY` | `src/lib/supabase.ts` | Frontend public Supabase anon key | **Yes** |
+| `VITE_AI_URL` / `VITE_API_URL` | `src/lib/api.ts`, `src/lib/paymentApi.ts` | Same-origin API prefixes (`/ai`, `/core`) | Non-secret |
 
 ---
 
-## 3. Hardcoded-Secret Risks
+## 2. Environment & Configuration Handling
 
-### Code Scan Results
+- `.gitignore` properly ignores `.env`, `.env.local`, `.env.*.local`, `.env*` while keeping `!.env.example`.
+- Local `.env` and `.env.local` exist on disk for development and are **not tracked** by Git (`git ls-files` confirmed only `.env.example`, `server/.env.example`, and `brain/security/secrets.md`).
+- **Git history check:** `git log --all --stat -- "*.env" "*.env.local" "*.pem" "*.key"` returned **zero** tracked commits.
 
-| Pattern | Found | Files | Risk |
-|---------|-------|-------|------|
-| API keys / tokens | **NO** | — | NONE |
-| Passwords / private keys | **NO** | — | NONE |
-| Database URLs | **NO** | — | NONE |
-| AWS/GCP/Azure credentials | **NO** | — | NONE |
-| JWT secrets | **NO** | — | NONE |
+---
 
-**Manual Verification:** Grep search across entire `src/` directory for `SECRET`, `KEY`, `TOKEN`, `PASSWORD`, `PRIVATE_KEY`, `API_KEY` — **zero matches** in application code.
+## 3. Findings
 
-### Mock Data vs. Real Secrets
+### S-1 — Hardcoded Fallback Dev Secrets in Razorpay Config
+- **Classification:** Confirmed vulnerability / Security weakness
+- **Severity →** HIGH
+- **Evidence →** `server/src/payments/razorpay.ts` (lines 3–5) defines non-empty literal fallback strings for `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` regardless of `NODE_ENV`.
+- **Risk →** If production boots without those env vars set, signature verification silently uses predictable public strings from the Git repository, allowing forged payment/webhook signatures.
+- **Affected location →** `server/src/payments/razorpay.ts`
+- **Why it matters →** Known default HMAC secrets completely defeat payment verification.
+- **Recommended fix →** Fail fast on startup in `NODE_ENV === 'production'` if any required Razorpay secret is missing; default to empty string outside dev/test.
 
-The file `src/lib/mock/data.ts` contains:
-- Mock applicant data: name, age, state, district, category
-- Mock Aadhaar reference: `XXXX XXXX 4821 (masked)` — explicitly masked
-- Mock financial figures: project cost, income, benefit amounts
-- **All data is clearly identifiable as demo/mock data** — no real PII
+### S-2 — Hardcoded Local Database Credentials Fallback
+- **Classification:** Security weakness
+- **Severity →** MEDIUM
+- **Evidence →** `server/src/db.ts` (lines 7–9) falls back to a literal local PostgreSQL URI with default username/password when `DATABASE_URL` is unset.
+- **Risk →** Accidental connection to a default-password database in misconfigured environments.
+- **Affected location →** `server/src/db.ts`
+- **Why it matters →** Production must fail closed instead of falling back to weak local credentials.
+- **Recommended fix →** Require `DATABASE_URL` when `NODE_ENV === 'production'`.
+
+### S-3 — Incomplete `.env.example`
+- **Classification:** Missing control
+- **Severity →** LOW
+- **Evidence →** Root `.env.example` lists only 7 variables and omits `DATABASE_URL`, `SUPABASE_JWT_SECRET`, `RAZORPAY_*`, `YOUPI_*`, `FRONTEND_URL`, `NODE_ENV`, `ALLOW_DEMO_AUTH`, and `ALLOW_PAYMENT_SANDBOX_MOCKS`.
+- **Risk →** Operators may miss required security variables during Vercel/Render/Cloudflare setup.
+- **Affected location →** `.env.example`
+- **Why it matters →** Complete templates prevent insecure misconfiguration at deploy time.
+- **Recommended fix →** Document every required env var name (empty values only) across root and `server/.env.example`.
+
+### S-4 — Previous Hardcoded YouPI Secret Remains in Git History
+- **Classification:** Potential risk requiring verification
+- **Severity →** HIGH
+- **Evidence →** Prior commit `50faba2` introduced a hardcoded default value for `YOUPI_MERCHANT_KEY` and `YOUPI_WEBHOOK_SECRET` in `server/src/payments/youpi.ts` (now removed from the production fallback path in the working tree, but still visible in historical commits).
+- **Risk →** Anyone with read access to the GitHub repository can retrieve the old default YouPI key/secret from Git history.
+- **Affected location →** Git history of `server/src/payments/youpi.ts` (commit `50faba2`)
+- **Why it matters →** If that value was ever reused in a live YouPI deployment, webhooks and merchant calls can be forged.
+- **Recommended fix →** Rotate `YOUPI_MERCHANT_KEY` and `YOUPI_WEBHOOK_SECRET` immediately before any live deployment and never reuse repository defaults.
 
 ---
 
 ## 4. Client-Side Exposure Risks
 
-### Current State
-
-| Risk Area | Status | Evidence |
-|-----------|--------|----------|
-| Bundle includes secrets | **NO** | No `VITE_*` prefixes used, no `import.meta.env` in source |
-| localStorage/sessionStorage | **NOT USED** | Grep: zero occurrences in `src/` |
-| Cookies | **NOT USED** | No cookie manipulation code |
-| IndexedDB | **NOT USED** | No database code in client |
-| Console logging of secrets | **NO** | Zero `console.*` calls in source |
-
-### Build Output
-
-- `npm run build` produces static assets in `dist/`
-- No source maps emitted in production (`sourcemap: false` when `!emitSourcemaps`)
-- **No secrets can exist in build output** because none exist in source
+- Only `VITE_*` variables are exposed to the Vite client bundle (`VITE_AI_URL`, `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). No server-only secrets (`RAZORPAY_KEY_SECRET`, `SUPABASE_JWT_SECRET`, `DATABASE_URL`, `YOUPI_*`) are referenced under `src/`.
+- `src/lib/supabase.ts` contains a hardcoded demo Supabase URL and placeholder demo anon key (not a real service secret).
 
 ---
 
-## 5. Git/History Exposure Risks
+## 5. Logging & Error Exposure Risks
 
-### Repository Scan
-
-| Check | Result |
-|-------|--------|
-| `.env` files in history | **NONE** — `.gitignore` excludes `.env*` |
-| Hardcoded secrets in commits | **NONE** — manual review of recent commits |
-| API keys in package-lock.json | **NONE** — no suspicious resolved URLs |
-| SSH keys / certificates | **NONE** — not in repository |
-
-### .gitignore Protection
-
-```gitignore
-.env*
-```
-
-This correctly prevents accidental commitment of `.env` files.
+- `server/src/payments/payment.routes.ts` returns raw `(err as Error).message` to clients on `400`/`404`/`500` responses.
+- `server/src/index.ts` logs `err` to `console.error` in the global error handler and startup DB catch block (`err?.message || err`), which could include connection strings if malformed.
+- **Recommendation:** Return generic messages on `500` errors with a correlation/request ID, and sanitize logged DB error objects.
 
 ---
 
-## 6. Logging/Error Exposure Risks
+## 6. Secret Rotation Requirements
 
-### Current Implementation
-
-- **Zero** `console.log`, `console.error`, `console.warn`, `console.debug` calls in `src/`
-- Error handling in mock API uses structured objects, no sensitive data in error messages
-- No error tracking service (Sentry, etc.) configured
-
-### Risk Assessment
-
-**LOW** — Even if errors were logged, they would contain only mock data or generic error codes.
-
----
-
-## 7. Secret Rotation Requirements
-
-### Current State
-
-**N/A — No secrets exist to rotate.**
-
-### Production Readiness Checklist
-
-If this project evolves to production:
-
-| Secret Type | Rotation Frequency | Storage Method | Notes |
-|-------------|-------------------|----------------|-------|
-| Backend API keys | 90 days | Environment variables / Secret manager | Required when backend exists |
-| OAuth client secrets | 180 days | Secret manager | Required if SSO implemented |
-| JWT signing keys | 90 days | Secret manager / KMS | Required if auth implemented |
-| Database credentials | 90 days | Secret manager | Required if database added |
-| GA Measurement ID | N/A (public) | Environment variable | Semi-public, low risk |
-
----
-
-## 8. Actual Findings with Evidence
-
-| Finding | Severity | Evidence | Risk | Location |
-|---------|----------|----------|------|----------|
-| **No secrets in source code** | N/A (positive) | Grep scan of `src/` for SECRET, KEY, TOKEN, PASSWORD — 0 hits | NONE | — |
-| **No `.env` files** | N/A (positive) | `ls -la` and `.gitignore` confirms | NONE | — |
-| **No client-side env exposure** | N/A (positive) | No `import.meta.env` or `VITE_*` usage | NONE | — |
-| **No persistent storage** | N/A (positive) | No localStorage/sessionStorage/cookie code | NONE | — |
-| **No console logging** | N/A (positive) | Zero `console.*` in source | NONE | — |
-| **Mock data only** | N/A (positive) | `src/lib/mock/data.ts` clearly labeled as demo | NONE | — |
-| **Dependency source-map-js vuln** | **HIGH** | `npm audit` — CVE allows event-loop DoS | DoS in build tooling | `package-lock.json` |
-
----
-
-## 9. Summary
-
-### Confirmed: No Secret Exposure
-- ✅ No hardcoded secrets in source
-- ✅ No environment variable leakage to client
-- ✅ No secrets in git history
-- ✅ No client-side storage of sensitive data
-- ✅ No logging of sensitive data
-
-### Action Required
-- **HIGH**: Update `source-map-js` dependency to ≥1.2.2 (transitive via Tailwind/Vite)
-- **MEDIUM**: Establish secret management process before adding backend/auth
-
-### Recommendation
-This prototype correctly handles secrets by **not having any**. When transitioning to production:
-1. Add `.env` with `VITE_` prefixes for public config only
-2. Use secret manager for private credentials (never in repo)
-3. Never put secrets in client bundle
-4. Audit `npm audit` before each deploy
+Rotate immediately before production launch:
+1. `YOUPI_MERCHANT_KEY` and `YOUPI_WEBHOOK_SECRET` (previously defaulted in Git history).
+2. `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (use fresh live keys only in Render/host env vars, never locally committed).
+3. `DATABASE_URL` password (use managed PostgreSQL credentials).
+4. `SUPABASE_JWT_SECRET` (only if previously exposed; changing invalidates active sessions).
