@@ -51,6 +51,7 @@ export async function createYoupiPaymentSession(params: {
   try {
     const res = await fetch(`${YOUPI_API_URL}/api/v1/payments`, {
       method: 'POST',
+      signal: AbortSignal.timeout(8000),
       headers: {
         'Content-Type': 'application/json',
         'X-Merchant-Id': YOUPI_MERCHANT_ID,
