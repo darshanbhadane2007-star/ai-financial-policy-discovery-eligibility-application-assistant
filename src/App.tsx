@@ -1,5 +1,5 @@
 import { RouterProvider, Routes, useNavigate } from './lib/router';
-import { AuthProvider } from './lib/context/AuthContext';
+import { AuthProvider, useAuth } from './lib/context/AuthContext';
 import { CaseProvider } from './lib/context/CaseContext';
 import { AppShell } from './components/layout/AppShell';
 import { ToastProvider, Icon, Button } from './components/ui';
@@ -54,6 +54,9 @@ const SHELL_ROUTES = [
 ];
 
 function AuthedApp() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <SignInCard />;
   return (
     <AppShell>
       <Routes routes={SHELL_ROUTES} fallback={<Shell404 />} />
