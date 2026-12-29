@@ -163,4 +163,83 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
       /amount mismatch/
     );
   });
+
+  it('does not downgrade captured payment on out-of-order failed webhook and emits request id', async () => {
+    const userId = 'user_ooo_check';
+    const { quote } = await createCustomerApplication({
+      userId,
+      schemeId: 'scheme-pm-kisan',
+      serviceRequired: 'Verification',
+    });
+    await approveServiceQuote(quote.id, userId);
+    const order = await createRazorpayOrder(quote.id, userId);
+
+    const sign = (body: string) =>
+      crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(body).digest('hex');
+
+    const capturedPayload = JSON.stringify({
+      id: `evt_cap_${crypto.randomUUID()}`,
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: `pay_${crypto.randomUUID()}`,
+            order_id: order.orderId,
+            amount: quote.totalPaise,
+            currency: 'INR',
+          },
+        },
+      },
+    });
+    await processWebhook(capturedPayload, sign(capturedPayload));
+
+    const failedPayload = JSON.stringify({
+      id: `evt_fail_${crypto.randomUUID()}`,
+      event: 'payment.failed',
+      reason: 'Delayed failure callback',
+      payload: { payment: { entity: { order_id: order.orderId } } },
+    });
+    await processWebhook(failedPayload, sign(failedPayload));
+
+    const history = await getUserPaymentHistory(userId);
+    const saved = history.payments.find((p) => p.razorpayOrderId === order.orderId);
+    assert(saved, 'Payment must exist in history');
+    assert.strictEqual(saved!.status, 'CAPTURED');
+
+    const request = (await import('supertest')).default;
+    const { app } = await import('../../index');
+    const healthRes = await request(app).get('/health').set('X-Request-Id', 'trace-abc-99');
+    assert.strictEqual(healthRes.headers['x-request-id'], 'trace-abc-99');
+  });
+
+  it('does not poison idempotency cache when webhook amount validation fails', async () => {
+    const userId = 'user_retry_check';
+    const { quote } = await createCustomerApplication({
+      userId,
+      schemeId: 'scheme-pm-kisan',
+      serviceRequired: 'Verification',
+    });
+    await approveServiceQuote(quote.id, userId);
+    const order = await createRazorpayOrder(quote.id, userId);
+    const sharedEventId = `evt_shared_${crypto.randomUUID()}`;
+    const sign = (body: string) =>
+      crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(body).digest('hex');
+
+    const badBody = JSON.stringify({
+      id: sharedEventId,
+      event: 'payment.captured',
+      payload: { payment: { entity: { order_id: order.orderId, amount: 1, currency: 'INR' } } },
+    });
+    await assert.rejects(() => processWebhook(badBody, sign(badBody)), /amount mismatch/);
+
+    const goodBody = JSON.stringify({
+      id: sharedEventId,
+      event: 'payment.captured',
+      payload: {
+        payment: { entity: { order_id: order.orderId, amount: quote.totalPaise, currency: 'INR' } },
+      },
+    });
+    const retryRes = await processWebhook(goodBody, sign(goodBody));
+    assert.strictEqual(retryRes.processed, true);
+  });
 });
