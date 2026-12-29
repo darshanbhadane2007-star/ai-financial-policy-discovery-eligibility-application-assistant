@@ -113,6 +113,7 @@ export async function submitYoupiManualUtr(paymentId: string, utr: string): Prom
   try {
     const res = await fetch(`${YOUPI_API_URL}/api/v1/checkout/${paymentId}/manual-utr`, {
       method: 'POST',
+      signal: AbortSignal.timeout(8000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ utr }),
     });
