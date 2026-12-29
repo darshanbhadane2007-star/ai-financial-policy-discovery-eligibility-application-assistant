@@ -1,8 +1,23 @@
 {
-  "accuracy": 0.8645,
-  "precision": 0.649,
-  "recall": 0.8201,
-  "f1": 0.7246,
-  "train_samples": 4400,
-  "test_samples": 1100
+  "dataset": "smartduketech/indian-government-schemes-2025",
+  "dataset_license": "CC-BY-4.0",
+  "total_schemes": 4695,
+  "total_guides": 4695,
+  "restricted_schemes_evaluated": 2247,
+  "tfidf_shape": [
+    4693,
+    60000
+  ],
+  "tfidf_size_mb": 5.09,
+  "schemes_pkl_size_mb": 8.65,
+  "retrieval_hit_at_5": 1.0,
+  "retrieval_avg_latency_ms": 3.94,
+  "classifier_target": "eligible_restricted_count > 118 (median, rule-derived synthetic profiles)",
+  "accuracy": 0.7942,
+  "precision": 0.7834,
+  "recall": 0.8084,
+  "f1": 0.7957,
+  "train_samples": 4800,
+  "test_samples": 1200,
+  "elapsed_sec": 6.15
 }

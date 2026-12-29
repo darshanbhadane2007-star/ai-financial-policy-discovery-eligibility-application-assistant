@@ -158,7 +158,7 @@ export function AiDiscoveryAssistant() {
             </h3>
           </div>
           <p className="mt-1 text-xs text-muted">
-            TF-IDF search over 600 myScheme records with deterministic rules evaluation.
+            TF-IDF search over 4,695 myScheme records with deterministic rules evaluation.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
@@ -480,7 +480,7 @@ export function AiDiscoveryAssistant() {
             <input
               type="text"
               aria-label="Find any scheme guide"
-              placeholder="Search all 600 myScheme guides (e.g. scholarship, tractor, housing)..."
+              placeholder="Search all 4,695 myScheme guides (e.g. scholarship, tractor, housing)..."
               value={guideSearch}
               onChange={(e) => setGuideSearch(e.target.value)}
               className="flex-1 rounded-[8px] border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
