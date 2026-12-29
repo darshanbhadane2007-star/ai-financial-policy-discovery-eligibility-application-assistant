@@ -7,6 +7,10 @@ const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODk5OTk5OTl9.demo_signature';
 
+export const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '964529799745-vei6hnqj17emke8begu97ck9nkpkm7je.apps.googleusercontent.com';
+
 export const isSupabaseConfigured =
   Boolean(import.meta.env.VITE_SUPABASE_URL) &&
   Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY) &&
@@ -126,6 +130,65 @@ export async function signUpWithEmail(email: string, password: string): Promise<
   }
 
   return { user: data.user, error };
+}
+
+// Exchange a Google Identity Services ID token (real Google Sign-In)
+export async function signInWithGoogleCredential(
+  credential: string
+): Promise<{ user: User | null; error: Error | null }> {
+  if (!credential) {
+    return { user: null, error: new Error('Missing Google credential token') };
+  }
+
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: credential,
+    });
+    if (data?.session?.access_token) {
+      localStorage.setItem('schemeguide_token', data.session.access_token);
+    }
+    return { user: data.user, error };
+  }
+
+  // Client-side UI session backed by real Google Sign-In token when Supabase is not configured.
+  // Backend protected payment routes still verify tokens server-side and fail closed without Supabase.
+  try {
+    const payloadPart = credential.split('.')[1];
+    if (!payloadPart) throw new Error('Invalid Google ID token');
+    const json = atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/'));
+    const claims = JSON.parse(json) as {
+      sub?: string;
+      email?: string;
+      name?: string;
+      picture?: string;
+      exp?: number;
+    };
+    const user: User = {
+      id: claims.sub || 'google-user',
+      app_metadata: { provider: 'google' },
+      user_metadata: {
+        full_name: claims.name || claims.email?.split('@')[0] || 'Google User',
+        avatar_url: claims.picture || '',
+      },
+      aud: 'authenticated',
+      created_at: new Date().toISOString(),
+      email: claims.email,
+    };
+    const session: Session = {
+      access_token: credential,
+      token_type: 'bearer',
+      expires_in: claims.exp ? Math.max(0, claims.exp - Math.floor(Date.now() / 1000)) : 3600,
+      refresh_token: '',
+      user,
+    };
+    localStorage.setItem('schemeguide_session', JSON.stringify(session));
+    localStorage.setItem('schemeguide_token', credential);
+    window.dispatchEvent(new Event('schemeguide_auth_change'));
+    return { user, error: null };
+  } catch (err) {
+    return { user: null, error: err instanceof Error ? err : new Error('Failed to parse Google token') };
+  }
 }
 
 // Helper for Sign Out
