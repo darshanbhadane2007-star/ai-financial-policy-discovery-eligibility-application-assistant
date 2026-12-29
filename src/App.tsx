@@ -44,8 +44,13 @@ const SHELL_ROUTES = [
   { path: '/reviews', element: <Reviews /> },
   { path: '/payment/history', element: <PaymentHistoryPage /> },
   { path: '/settings', element: <Settings /> },
-  { path: '/demo/liquid-navbar', element: <LiquidNavbarDemo /> },
-  { path: '/demo/peak-chart', element: <PeakChartDemo /> },
+  ...(import.meta.env.DEV
+    ? [
+        { path: '/demo/liquid-navbar', element: <LiquidNavbarDemo /> },
+        { path: '/demo/peak-chart', element: <PeakChartDemo /> },
+        { path: '/demo/payment-form', element: <PaymentFormDemo /> },
+      ]
+    : []),
 ];
 
 function AuthedApp() {
