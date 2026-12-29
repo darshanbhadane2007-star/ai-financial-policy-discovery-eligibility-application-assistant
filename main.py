@@ -59,7 +59,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="Scheme Search & Discovery API", root_path="/ai", lifespan=lifespan)
+app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
 
 @app.middleware("http")
 async def security_and_no_store(request, call_next):
