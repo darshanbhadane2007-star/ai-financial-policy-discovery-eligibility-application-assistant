@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
@@ -18,7 +18,8 @@ STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh
           "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
           "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland",
           "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
-          "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu", "Ladakh"]
+          "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu", "Ladakh",
+          "Puducherry", "Chandigarh", "Lakshadweep", "Andaman", "Dadra", "Daman"]
 EXPAND = {
     "farmer": "agriculture crop kisan cultivation land", "farming": "agriculture crop kisan land",
     "student": "scholarship education students", "woman": "women girl mahila",
@@ -26,7 +27,7 @@ EXPAND = {
     "senior": "old age pension senior citizen", "disabled": "disability divyang pension",
     "business": "loan entrepreneur startup msme", "house": "housing home awas",
 }
-state = {"vec": None, "mat": None, "docs": None, "low": None, "schemes": [], "guides": {}}
+state = {"vec": None, "mat": None, "docs": None, "low": None, "schemes": [], "guides": {}, "source_to_id": {}}
 resources = state  # backwards-compatible alias for tests and modules
 
 
@@ -46,6 +47,11 @@ async def lifespan(app):
             with open(EXTRACTED_JSON_PATH, "r", encoding="utf-8") as f:
                 extracted_list = json.load(f)
                 state["guides"] = {item["id"]: item for item in extracted_list}
+                state["source_to_id"] = {
+                    (item.get("source_file") or "").lower(): item["id"]
+                    for item in extracted_list
+                    if item.get("source_file") and item.get("id")
+                }
 
         print(f"Server ready. Loaded {len(state['docs'])} documents and {len(state['schemes'])} scheme rules.")
     except Exception as e:
@@ -54,9 +60,19 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
+
+@app.middleware("http")
+async def security_and_no_store(request, call_next):
+    r = await call_next(request)
+    r.headers["Cache-Control"] = "no-store"
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["X-Frame-Options"] = "DENY"
+    r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return r
+
 origins = [o.strip().rstrip("/") for o in
            os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ["http://localhost:5173"],
+app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ["*"],
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
@@ -107,9 +123,77 @@ def search(req: SearchRequest):
         if d["source"] in seen:
             continue
         seen.add(d["source"])
+        src_key = (d["source"] or "").lower()
+        scheme_id = state["source_to_id"].get(src_key)
+        if not scheme_id and src_key.endswith(".pdf"):
+            scheme_id = state["source_to_id"].get(src_key.replace(" copy.pdf", ".pdf"))
         matches.append({"rank": len(matches) + 1, "score": round(float(scores[i]), 4),
-                        "source": d["source"], "preview": d["text"][:400]})
+                        "source": d["source"], "scheme_id": scheme_id, "preview": d["text"][:400]})
     return {"query": req.profile, "matches": matches}
+
+
+@app.get("/api/v1/schemes/stats")
+def schemes_stats():
+    guides = state.get("guides", {})
+    schemes = state.get("schemes", [])
+    docs = state.get("docs") or []
+    all_states = sorted({
+        st
+        for s in schemes
+        for st in (s.get("criteria", {}).get("states") or [])
+    })
+    return {
+        "total_schemes": len(schemes),
+        "total_guides": len(guides),
+        "index_size": len(docs),
+        "with_documents": sum(
+            1 for g in guides.values()
+            if (g.get("required_documents") or g.get("documents_text") or "not stated in source") != "not stated in source"
+        ),
+        "with_application_steps": sum(
+            1 for g in guides.values()
+            if (g.get("application_steps") or g.get("application_text") or "not stated in source") != "not stated in source"
+        ),
+        "with_official_link": sum(1 for g in guides.values() if g.get("official_link")),
+        "states": all_states,
+    }
+
+
+@app.get("/api/v1/schemes")
+def list_schemes(
+    q: Optional[str] = Query(default=None, max_length=200),
+    st: Optional[str] = Query(default=None, alias="state", max_length=100),
+    limit: int = Query(default=24, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    items = state.get("schemes", [])
+    if q:
+        ql = q.strip().lower()
+        items = [s for s in items if ql in s.get("name", "").lower() or ql in s.get("id", "").lower()]
+    if st:
+        sl = st.strip().lower()
+        items = [
+            s for s in items
+            if not s.get("criteria", {}).get("states")
+            or any(x.strip().lower() == sl for x in s["criteria"]["states"])
+        ]
+    total = len(items)
+    page = items[offset:offset + limit]
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "items": [
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "source_file": s.get("source_file"),
+                "official_link": s.get("official_link"),
+                "states": s.get("criteria", {}).get("states"),
+            }
+            for s in page
+        ],
+    }
 
 
 @app.post("/api/v1/eligibility", response_model=EligibilityResponse)
@@ -142,11 +226,11 @@ def get_scheme_guide(scheme_id: str):
         guide = guides[scheme_id]
         return SchemeGuideResponse(
             scheme_id=guide["id"],
-            scheme_name=guide.get("name", "Unknown Scheme"),
-            source_file=guide.get("source_file", "unknown"),
-            official_link=guide.get("official_link", "not stated in source"),
-            required_documents=guide.get("required_documents", "not stated in source"),
-            application_steps=guide.get("application_steps", "not stated in source"),
+            scheme_name=guide.get("name") or "Unknown Scheme",
+            source_file=guide.get("source_file") or "unknown",
+            official_link=guide.get("official_link") or "not stated in source",
+            required_documents=guide.get("required_documents") or guide.get("documents_text") or "not stated in source",
+            application_steps=guide.get("application_steps") or guide.get("application_text") or "not stated in source",
         )
 
     schemes = state.get("schemes", [])

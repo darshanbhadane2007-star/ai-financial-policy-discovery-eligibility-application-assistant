@@ -35,7 +35,8 @@ paymentRouter.post('/applications', requireAuth, async (req: Request, res: Respo
 
     res.status(201).json(result);
   } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
+    console.error('Failed to create application:', err);
+    res.status(500).json({ error: 'Failed to create application' });
   }
 });
 
@@ -114,7 +115,8 @@ paymentRouter.get('/payments/history', requireAuth, async (req: Request, res: Re
     const history = await getUserPaymentHistory(userId);
     res.json(history);
   } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
+    console.error('Failed to load payment history:', err);
+    res.status(500).json({ error: 'Failed to load payment history' });
   }
 });
 
@@ -123,9 +125,12 @@ paymentRouter.get('/payments/history', requireAuth, async (req: Request, res: Re
 // ---------------------------------------------------------------------------
 
 export async function handleWebhookRoute(req: Request, res: Response): Promise<void> {
-  const signature = (req.headers['x-razorpay-signature'] as string) || '';
+  const signature =
+    (req.headers['x-razorpay-signature'] as string) ||
+    (req.headers['x-youpi-signature'] as string) ||
+    '';
   if (!signature) {
-    res.status(400).json({ error: 'Missing x-razorpay-signature header' });
+    res.status(400).json({ error: 'Missing webhook signature header' });
     return;
   }
 

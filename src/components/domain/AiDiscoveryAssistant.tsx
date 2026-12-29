@@ -1,20 +1,28 @@
-import { useState } from 'react';
-import { Card, Button, Badge, Alert, Icon, cx } from '../ui';
+import { useState, useMemo } from 'react';
+import { Card, Button, Alert, Icon, cx } from '../ui';
 import {
   searchSchemes,
   checkEligibility,
   getSchemeGuide,
+  listSchemes,
   type SchemeSearchMatch,
   type SchemeEligibilityResult,
   type SchemeGuideResponse,
+  type SchemeCatalogItem,
   type UserEligibilityRequest,
 } from '../../lib/api';
 
 const INDIAN_STATES = [
-  'Maharashtra', 'Assam', 'Tamil Nadu', 'Gujarat', 'Haryana',
-  'Madhya Pradesh', 'Rajasthan', 'Goa', 'Puducherry', 'Arunachal Pradesh',
-  'Punjab', 'Bihar', 'Uttar Pradesh', 'Karnataka', 'Delhi'
+  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam',
+  'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
+  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh',
+  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha',
+  'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+  'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
 ];
+
+const PAGE_SIZE = 24;
 
 export function AiDiscoveryAssistant() {
   const [activeTab, setActiveTab] = useState<'search' | 'eligibility' | 'guide'>('eligibility');
@@ -33,20 +41,44 @@ export function AiDiscoveryAssistant() {
     state: 'Maharashtra',
     gender: 'Male',
     category: 'General',
-    occupation: 'farmer'
+    occupation: 'farmer',
   });
   const [eligLoading, setEligLoading] = useState(false);
   const [eligWaking, setEligWaking] = useState(false);
   const [eligResults, setEligResults] = useState<SchemeEligibilityResult[]>([]);
+  const [eligFilter, setEligFilter] = useState<'all' | 'eligible' | 'unknown' | 'not_eligible'>('all');
+  const [eligQuery, setEligQuery] = useState('');
+  const [eligVisible, setEligVisible] = useState(PAGE_SIZE);
   const [mlProb, setMlProb] = useState<number | null>(null);
   const [eligError, setEligError] = useState<string | null>(null);
 
   // Guide State
   const [selectedSchemeId, setSelectedSchemeId] = useState('bhausaheb-fundkar');
+  const [guideSearch, setGuideSearch] = useState('');
+  const [guideCatalog, setGuideCatalog] = useState<SchemeCatalogItem[]>([]);
   const [guideLoading, setGuideLoading] = useState(false);
   const [guideWaking, setGuideWaking] = useState(false);
   const [guideData, setGuideData] = useState<SchemeGuideResponse | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
+
+  const counts = useMemo(() => {
+    const c = { all: eligResults.length, eligible: 0, unknown: 0, not_eligible: 0 };
+    for (const r of eligResults) {
+      if (r.status === 'eligible') c.eligible++;
+      else if (r.status === 'not_eligible') c.not_eligible++;
+      else c.unknown++;
+    }
+    return c;
+  }, [eligResults]);
+
+  const filteredElig = useMemo(() => {
+    const ql = eligQuery.trim().toLowerCase();
+    return eligResults.filter((r) => {
+      if (eligFilter !== 'all' && r.status !== eligFilter) return false;
+      if (ql && !r.scheme_name.toLowerCase().includes(ql) && !r.scheme_id.toLowerCase().includes(ql)) return false;
+      return true;
+    });
+  }, [eligResults, eligFilter, eligQuery]);
 
   // Handlers
   const handleSearch = async (e?: React.FormEvent) => {
@@ -71,6 +103,7 @@ export function AiDiscoveryAssistant() {
     setEligLoading(true);
     setEligWaking(false);
     setEligError(null);
+    setEligVisible(PAGE_SIZE);
     try {
       const res = await checkEligibility(profile, () => setEligWaking(true));
       setEligResults(res.results);
@@ -100,32 +133,45 @@ export function AiDiscoveryAssistant() {
     }
   };
 
+  const handleGuideSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGuideError(null);
+    try {
+      const res = await listSchemes({ q: guideSearch.trim() || undefined, limit: 12 });
+      setGuideCatalog(res.items);
+    } catch (err: any) {
+      setGuideError(err.message || 'Failed to search scheme catalog.');
+    }
+  };
+
   return (
-    <Card className="mb-8 overflow-hidden border-brand/20 bg-gradient-to-b from-brand-050/30 to-surface p-6 shadow-sm">
+    <Card className="mb-8 overflow-hidden border-brand/20 bg-surface p-6 shadow-sm">
       {/* Header with official disclaimer */}
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-brand text-white shadow-sm">
-              <Icon name="sparkles" size={16} />
+              <Icon name="search" size={16} />
             </span>
             <h3 className="font-display text-lg font-bold text-ink">
-              AI Scheme Discovery, Eligibility & Guide
+              Scheme Discovery, Eligibility & Official Guide
             </h3>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Semantic FAISS search over government schemes with deterministic rules evaluation.
+            TF-IDF search over 4,695 myScheme records with deterministic rules evaluation.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-          <Icon name="alert" size={13} className="text-amber-700" />
-          <span>Indicative only. Verify with official scheme portal</span>
+        <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
+          <Icon name="alert" size={13} className="text-amber-800" />
+          <span>Indicative only. Verify on official scheme portal</span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex gap-2 border-b border-line pb-2">
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-line pb-2" role="tablist">
         <button
+          role="tab"
+          aria-selected={activeTab === 'eligibility'}
           onClick={() => setActiveTab('eligibility')}
           className={cx(
             'flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-sm font-medium transition-colors',
@@ -135,6 +181,8 @@ export function AiDiscoveryAssistant() {
           <Icon name="check" size={14} /> Check Eligibility
         </button>
         <button
+          role="tab"
+          aria-selected={activeTab === 'search'}
           onClick={() => setActiveTab('search')}
           className={cx(
             'flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-sm font-medium transition-colors',
@@ -144,6 +192,8 @@ export function AiDiscoveryAssistant() {
           <Icon name="search" size={14} /> Free-text Search
         </button>
         <button
+          role="tab"
+          aria-selected={activeTab === 'guide'}
           onClick={() => setActiveTab('guide')}
           className={cx(
             'flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-sm font-medium transition-colors',
@@ -159,69 +209,76 @@ export function AiDiscoveryAssistant() {
         <div>
           <form onSubmit={handleEligibility} className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Age (years)</label>
+              <label htmlFor="elig-age" className="block text-xs font-semibold uppercase tracking-wider text-muted">Age (years)</label>
               <input
+                id="elig-age"
                 type="number"
                 min={0}
                 max={120}
                 value={profile.age ?? ''}
-                onChange={(e) => setProfile({ ...profile, age: e.target.value ? parseInt(e.target.value) : null })}
+                onChange={(e) => setProfile({ ...profile, age: e.target.value ? parseInt(e.target.value, 10) : null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Annual Income (₹)</label>
+              <label htmlFor="elig-income" className="block text-xs font-semibold uppercase tracking-wider text-muted">Annual Income (₹)</label>
               <input
+                id="elig-income"
                 type="number"
                 min={0}
                 value={profile.annual_income ?? ''}
-                onChange={(e) => setProfile({ ...profile, annual_income: e.target.value ? parseInt(e.target.value) : null })}
+                onChange={(e) => setProfile({ ...profile, annual_income: e.target.value ? parseInt(e.target.value, 10) : null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">State</label>
+              <label htmlFor="elig-state" className="block text-xs font-semibold uppercase tracking-wider text-muted">State / UT</label>
               <select
+                id="elig-state"
                 value={profile.state ?? ''}
                 onChange={(e) => setProfile({ ...profile, state: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               >
-                <option value="">Select state...</option>
+                <option value="">All India / unspecified</option>
                 {INDIAN_STATES.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
+              <label htmlFor="elig-gender" className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
               <select
+                id="elig-gender"
                 value={profile.gender ?? ''}
                 onChange={(e) => setProfile({ ...profile, gender: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               >
-                <option value="">Any</option>
+                <option value="">Any / unspecified</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Social Category</label>
+              <label htmlFor="elig-category" className="block text-xs font-semibold uppercase tracking-wider text-muted">Social Category</label>
               <select
+                id="elig-category"
                 value={profile.category ?? ''}
                 onChange={(e) => setProfile({ ...profile, category: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               >
                 <option value="General">General</option>
+                <option value="EWS">EWS</option>
                 <option value="OBC">OBC</option>
                 <option value="SC">SC (Scheduled Caste)</option>
                 <option value="ST">ST (Scheduled Tribe)</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">Occupation</label>
+              <label htmlFor="elig-occupation" className="block text-xs font-semibold uppercase tracking-wider text-muted">Occupation</label>
               <input
+                id="elig-occupation"
                 type="text"
-                placeholder="e.g. farmer, student, agricultural labourer"
+                placeholder="e.g. farmer, student, entrepreneur"
                 value={profile.occupation ?? ''}
                 onChange={(e) => setProfile({ ...profile, occupation: e.target.value || null })}
                 className="mt-1 w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -229,14 +286,14 @@ export function AiDiscoveryAssistant() {
             </div>
             <div className="sm:col-span-2 lg:col-span-3">
               <Button type="submit" disabled={eligLoading} className="w-full sm:w-auto">
-                {eligLoading ? 'Evaluating rules...' : 'Evaluate 20 Verified Schemes'}
+                {eligLoading ? 'Evaluating rules...' : 'Evaluate All Schemes'}
               </Button>
             </div>
           </form>
 
           {eligWaking && (
             <Alert tone="info" className="mb-4">
-              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
+              Server waking up, please wait (Render free tier can take ~50 s). Retrying automatically...
             </Alert>
           )}
 
@@ -248,32 +305,70 @@ export function AiDiscoveryAssistant() {
 
           {mlProb !== null && (
             <div className="mb-4 flex items-center gap-2 rounded-[8px] bg-brand-050 p-3 text-xs text-brand">
-              <Icon name="sparkles" size={15} />
+              <Icon name="info" size={15} />
               <span>
-                ML Model Prediction: Estimated eligibility probability is <strong>{(mlProb * 100).toFixed(1)}%</strong>. (Rules engine remains the definitive authority below).
+                Estimated ML eligibility probability: <strong>{(mlProb * 100).toFixed(1)}%</strong>. Deterministic rules below remain authoritative.
               </span>
             </div>
           )}
 
           {eligResults.length > 0 && (
-            <div className="space-y-3">
-              <h4 className="font-display text-sm font-semibold text-ink">
-                Evaluated Scheme Results ({eligResults.length})
-              </h4>
+            <div className="space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['all', `All (${counts.all})`],
+                      ['eligible', `Eligible (${counts.eligible})`],
+                      ['unknown', `Needs Review (${counts.unknown})`],
+                      ['not_eligible', `Not Eligible (${counts.not_eligible})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setEligFilter(key);
+                        setEligVisible(PAGE_SIZE);
+                      }}
+                      className={cx(
+                        'rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                        eligFilter === key
+                          ? 'border-brand bg-brand text-white'
+                          : 'border-line bg-surface text-ink-700 hover:bg-surface-sunken'
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  aria-label="Filter evaluated schemes"
+                  placeholder="Filter by scheme name..."
+                  value={eligQuery}
+                  onChange={(e) => {
+                    setEligQuery(e.target.value);
+                    setEligVisible(PAGE_SIZE);
+                  }}
+                  className="w-full rounded-[8px] border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none sm:w-56"
+                />
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
-                {eligResults.map((r) => (
+                {filteredElig.slice(0, eligVisible).map((r) => (
                   <div key={r.scheme_id} className="rounded-[8px] border border-line bg-surface p-4 shadow-xs">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-display text-sm font-bold text-ink">{r.scheme_name}</p>
                       <span
                         className={cx(
-                          'rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider',
-                          r.status === 'eligible' && 'bg-pass/10 text-pass',
-                          r.status === 'not_eligible' && 'bg-fail/10 text-fail',
-                          r.status === 'unknown' && 'bg-review/10 text-review-text'
+                          'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider',
+                          r.status === 'eligible' && 'bg-pass-050 text-pass',
+                          r.status === 'not_eligible' && 'bg-fail-050 text-fail',
+                          r.status === 'unknown' && 'bg-review-050 text-review'
                         )}
                       >
-                        {r.status.replace('_', ' ')}
+                        {r.status === 'unknown' ? 'Needs review' : r.status.replace('_', ' ')}
                       </span>
                     </div>
                     <ul className="mt-2 space-y-1 text-xs text-muted">
@@ -285,8 +380,9 @@ export function AiDiscoveryAssistant() {
                       ))}
                     </ul>
                     <div className="mt-3 flex items-center justify-between border-t border-line/50 pt-2">
-                      <span className="text-[10px] text-faint">Source: {r.source}</span>
+                      <span className="text-[11px] text-muted">Source: {r.source}</span>
                       <button
+                        type="button"
                         onClick={() => handleLoadGuide(r.scheme_id)}
                         className="text-xs font-semibold text-brand hover:underline"
                       >
@@ -296,18 +392,32 @@ export function AiDiscoveryAssistant() {
                   </div>
                 ))}
               </div>
+
+              {filteredElig.length > eligVisible && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setEligVisible((v) => v + PAGE_SIZE)}
+                  >
+                    Show more ({filteredElig.length - eligVisible} remaining)
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
-      {/* TAB 2: FREE-TEXT SEMANTIC SEARCH */}
+      {/* TAB 2: FREE-TEXT TF-IDF SEARCH */}
       {activeTab === 'search' && (
         <div>
           <form onSubmit={handleSearch} className="mb-6 flex gap-2">
             <input
               type="text"
-              placeholder="e.g. farmer with 2 acres in Maharashtra seeking crop assistance and subsidy"
+              aria-label="Search schemes by profile"
+              placeholder="e.g. farmer with 2 acres in Maharashtra seeking crop assistance"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="flex-1 rounded-[8px] border border-line bg-surface px-4 py-2 text-sm text-ink focus:border-brand focus:outline-none"
@@ -319,7 +429,7 @@ export function AiDiscoveryAssistant() {
 
           {searchWaking && (
             <Alert tone="info" className="mb-4">
-              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
+              Server waking up, please wait (Render free tier can take ~50 s). Retrying automatically...
             </Alert>
           )}
 
@@ -332,16 +442,27 @@ export function AiDiscoveryAssistant() {
           {searchResults.length > 0 && (
             <div className="space-y-3">
               <h4 className="font-display text-sm font-semibold text-ink">
-                Top Semantic Matches (No duplicate sources)
+                Top Matches (deduplicated by source; similarity does not guarantee eligibility)
               </h4>
               <div className="space-y-2">
                 {searchResults.map((m) => (
                   <div key={m.rank} className="rounded-[8px] border border-line bg-surface p-3.5 shadow-xs">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-brand">Rank #{m.rank} • Source: {m.source}</span>
-                      <span className="rounded bg-surface-sunken px-2 py-0.5 font-mono text-[11px] text-muted">
-                        Similarity: {m.score} (higher is better)
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="rounded bg-surface-sunken px-2 py-0.5 font-mono text-[11px] text-muted">
+                          Score: {m.score}
+                        </span>
+                        {m.scheme_id && (
+                          <button
+                            type="button"
+                            onClick={() => handleLoadGuide(m.scheme_id!)}
+                            className="font-semibold text-brand hover:underline"
+                          >
+                            View Guide →
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-ink-700">{m.preview}...</p>
                   </div>
@@ -355,17 +476,52 @@ export function AiDiscoveryAssistant() {
       {/* TAB 3: APPLICATION GUIDE */}
       {activeTab === 'guide' && (
         <div>
+          <form onSubmit={handleGuideSearch} className="mb-3 flex gap-2">
+            <input
+              type="text"
+              aria-label="Find any scheme guide"
+              placeholder="Search all 4,695 myScheme guides (e.g. scholarship, tractor, housing)..."
+              value={guideSearch}
+              onChange={(e) => setGuideSearch(e.target.value)}
+              className="flex-1 rounded-[8px] border border-line bg-surface px-3 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
+            />
+            <Button type="submit" variant="secondary" size="sm">
+              Find
+            </Button>
+          </form>
+
+          {guideCatalog.length > 0 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {guideCatalog.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => handleLoadGuide(s.id)}
+                  className={cx(
+                    'rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors',
+                    selectedSchemeId === s.id
+                      ? 'border-ink bg-ink text-white'
+                      : 'border-line bg-surface-sunken text-ink-700 hover:bg-surface'
+                  )}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted">Choose Scheme:</span>
+            <span className="text-xs font-medium text-muted">Quick picks:</span>
             {[
               { id: 'bhausaheb-fundkar', label: 'Bhausaheb Fundkar (MH)' },
               { id: 'faspalscf', label: 'Land Purchase Scheme (GJ)' },
               { id: 'aaby', label: 'Aam Aadmi Bima Yojana' },
               { id: 'aaas-assam', label: 'Atal Amrit Abhiyan (AS)' },
-              { id: 'dr', label: 'Diggy Scheme (RJ)' }
+              { id: 'dr', label: 'Diggy Scheme (RJ)' },
             ].map((s) => (
               <button
                 key={s.id}
+                type="button"
                 onClick={() => handleLoadGuide(s.id)}
                 className={cx(
                   'rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors',
@@ -379,7 +535,7 @@ export function AiDiscoveryAssistant() {
 
           {guideWaking && (
             <Alert tone="info" className="mb-4">
-              Server waking up, please wait (Render free server takes ~50 s to wake up). Retrying automatically...
+              Server waking up, please wait (Render free tier can take ~50 s). Retrying automatically...
             </Alert>
           )}
 
@@ -396,7 +552,7 @@ export function AiDiscoveryAssistant() {
               <div className="flex flex-col gap-1 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h4 className="font-display text-base font-bold text-ink">{guideData.scheme_name}</h4>
-                  <p className="text-xs text-faint">Document ID: {guideData.scheme_id} • Source: {guideData.source_file}</p>
+                  <p className="text-xs text-muted">Document ID: {guideData.scheme_id} • Source: {guideData.source_file}</p>
                 </div>
                 {guideData.official_link && guideData.official_link !== 'not stated in source' && (
                   <a

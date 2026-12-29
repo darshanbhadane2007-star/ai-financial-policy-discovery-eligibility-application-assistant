@@ -3,7 +3,6 @@ import { PageHeader } from '../components/layout/AppShell';
 import { Card, Button, Icon, Skeleton, Badge } from '../components/ui';
 import { getPaymentHistory, formatPaiseToInr } from '../lib/paymentApi';
 import type { PaymentRecord, CustomerApplication, ServiceQuote } from '../lib/types';
-import { LEGAL_DISCLAIMER } from '../lib/paymentApi';
 
 export function PaymentHistoryPage() {
   const [loading, setLoading] = useState(true);

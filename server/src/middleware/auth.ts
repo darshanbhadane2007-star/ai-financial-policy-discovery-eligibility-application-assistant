@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 
 export interface AuthUser {
@@ -14,11 +15,86 @@ declare global {
   }
 }
 
+const isProd = () => process.env.NODE_ENV === 'production';
+const allowDemoAuth = () =>
+  !isProd() && (process.env.NODE_ENV === 'test' || process.env.ALLOW_DEMO_AUTH === 'true');
+
 /**
- * Parses and verifies Supabase JWT / Bearer tokens.
- * In development or when demo tokens are passed, supports safe test tokens.
+ * Verifies an HS256 JWT using SUPABASE_JWT_SECRET with timing-safe comparison.
+ * Returns the verified payload or null if invalid / expired / wrong signature.
  */
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+function verifyHs256Jwt(token: string, secret: string): Record<string, any> | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  let header: Record<string, any>;
+  let payload: Record<string, any>;
+  try {
+    header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (header.alg !== 'HS256') return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', secret)
+    .update(`${headerB64}.${payloadB64}`)
+    .digest();
+  let providedSig: Buffer;
+  try {
+    providedSig = Buffer.from(sigB64, 'base64url');
+  } catch {
+    return null;
+  }
+  if (expectedSig.length !== providedSig.length || !crypto.timingSafeEqual(expectedSig, providedSig)) {
+    return null;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp === 'number' && payload.exp < now) return null;
+  if (typeof payload.nbf === 'number' && payload.nbf > now) return null;
+  if (!payload.sub || typeof payload.sub !== 'string') return null;
+  return payload;
+}
+
+/**
+ * Verifies a Supabase access token against Supabase Auth (/auth/v1/user).
+ */
+async function verifyWithSupabaseAuth(token: string): Promise<AuthUser | null> {
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+  const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('demo-schemeguide')) {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: supabaseKey,
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { id?: string; email?: string; role?: string };
+    if (!data.id) return null;
+    return { id: data.id, email: data.email, role: data.role || 'authenticated' };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Verifies Bearer tokens cryptographically via SUPABASE_JWT_SECRET (HS256)
+ * or Supabase Auth API. Demo tokens are strictly forbidden in production.
+ */
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Unauthorized: Missing or invalid Authorization header' });
@@ -31,47 +107,38 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  try {
-    // 1. Check for demo / mock tokens
-    if (token === 'demo-token' || token.startsWith('demo_')) {
-      req.user = {
-        id: token.startsWith('demo_') ? token : 'demo-user-001',
-        email: 'applicant@example.com',
-        role: 'authenticated',
-      };
-      return next();
-    }
-
-    // 2. Decode standard JWT payload
-    const parts = token.split('.');
-    if (parts.length === 3) {
-      const payloadBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const payloadJson = Buffer.from(payloadBase64, 'base64').toString('utf8');
-      const payload = JSON.parse(payloadJson);
-
-      const now = Math.floor(Date.now() / 1000);
-      if (payload.exp && payload.exp < now) {
-        res.status(401).json({ error: 'Unauthorized: Token has expired' });
-        return;
-      }
-
-      req.user = {
-        id: payload.sub || payload.id || 'demo-user-001',
-        email: payload.email,
-        role: payload.role || 'authenticated',
-      };
-      return next();
-    }
-
-    // Fallback for custom user ID token
+  // Explicitly gated demo auth — never enabled in production
+  if (allowDemoAuth() && (token === 'demo-token' || token.startsWith('demo_'))) {
     req.user = {
-      id: token,
-      email: `${token}@example.com`,
+      id: token.startsWith('demo_') ? token : 'demo-user-001',
+      email: 'applicant@example.com',
       role: 'authenticated',
     };
-    next();
-  } catch (err) {
-    res.status(401).json({ error: 'Unauthorized: Invalid token format' });
+    return next();
   }
-}
 
+  // 1. Cryptographic HS256 JWT verification when secret is configured
+  const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+  if (jwtSecret) {
+    const payload = verifyHs256Jwt(token, jwtSecret);
+    if (payload) {
+      req.user = {
+        id: payload.sub,
+        email: typeof payload.email === 'string' ? payload.email : undefined,
+        role: typeof payload.role === 'string' ? payload.role : 'authenticated',
+      };
+      return next();
+    }
+    res.status(401).json({ error: 'Unauthorized: Invalid or expired token' });
+    return;
+  }
+
+  // 2. Remote verification via Supabase Auth API when configured
+  const remoteUser = await verifyWithSupabaseAuth(token);
+  if (remoteUser) {
+    req.user = remoteUser;
+    return next();
+  }
+
+  res.status(401).json({ error: 'Unauthorized: Unable to verify bearer token' });
+}

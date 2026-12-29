@@ -1,148 +1,153 @@
 # Threat Model — SchemeGuide
 
-> **Assessment date:** 2026-10-20
-> **Scope:** Full project codebase
-> **Architecture class:** Client-side SPA (React + Vite + Tailwind CSS v4) deployed via Figma Make — **no backend server, no database, no real API**
+> **Assessment date:** 2026-12-29  
+> **Scope:** Full current repository (`src/`, `main.py`, `rules/`, `server/src/`, `server/drizzle/`, `vercel.json`, `render.yaml`)  
+> **Architecture class:** Multi-service web platform — React 19 / Vite 8 SPA + FastAPI / TF-IDF / deterministic rules engine (600 myScheme records) + Express / TypeScript / PostgreSQL payment & core backend (Razorpay + YouPI + Supabase Auth)
 
 ---
 
 ## 1. Assets
 
-| Asset ID | Asset | Description | Sensitivity |
-|----------|-------|-------------|-------------|
-| A-1 | Applicant PII (mock) | Name, age, state, district, category — currently hardcoded in `src/lib/mock/data.ts` | **Low** (mock data only) |
-| A-2 | Identity document references | Aadhaar number (masked), education certificate — mock references in `src/lib/mock/data.ts` | **Low** (mock data only) |
-| A-3 | Financial data | Annual income, project cost, benefit amounts — mock data | **Low** (mock data only) |
-| A-4 | User credentials | Email + password entered on sign-in card — **never transmitted, never validated** | **Low** (no auth implemented) |
-| A-5 | Eligibility decisions | ELIGIBLE / NOT_ELIGIBLE / NEEDS_REVIEW outcomes per scheme | **Low** (client-side only) |
-| A-6 | Source code & config | React components, Vite config, Figma Make deployment scripts | **Medium** (client-side only) |
-| A-7 | Uploaded documents (simulated) | File upload UI exists but files are only read client-side, never sent anywhere | **Low** (no actual upload) |
-| A-8 | Scheme knowledge base | Government scheme rules, guidelines, application URLs — public data | **Low** (public information) |
+| Asset ID | Asset | Location / Evidence | Sensitivity |
+|---|---|---|---|
+| A-1 | User identity & bearer tokens | `src/lib/supabase.ts` (`localStorage`: `schemeguide_token`, `schemeguide_session`), `server/src/middleware/auth.ts` | **Critical** |
+| A-2 | Payment records, quotes, UTRs & receipts | `server/src/payments/payment.service.ts`, `payments` / `service_quotes` / `customer_applications` tables | **Critical** |
+| A-3 | Gateway & webhook signing secrets | `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `YOUPI_MERCHANT_KEY`, `YOUPI_WEBHOOK_SECRET`, `SUPABASE_JWT_SECRET` | **Critical** |
+| A-4 | Database credentials & connections | `server/src/db.ts` (`DATABASE_URL`) | **Critical** |
+| A-5 | Applicant profile & financial facts | `src/lib/api.ts`, `main.py` (`UserProfile`), `server/drizzle/schema.ts` (`applicants`, `facts`, `documents`) | **High** |
+| A-6 | Scheme rules & myScheme guide corpus | `rules/schemes.json` (600), `rules/schemes_extracted.json` (600), `schemes.pkl`, `tfidf.joblib` | **Medium** (integrity matters; data itself is public) |
+| A-7 | Webhook idempotency state | `webhookEventsStore` (`Set<string>`) in `server/src/payments/payment.service.ts` | **High** |
+| A-8 | Source code & deployment config | `vercel.json`, `render.yaml`, `vite.config.ts` | **Medium** |
 
 ---
 
 ## 2. Trust Boundaries
 
-- **Browser Boundary**: All code executes in user's browser; no sensitive data leaves the client
-- **Figma Make Boundary**: Application is served via Figma Make infrastructure
-- **No Backend Boundary**: There is no backend server — all logic is client-side
-- **Third-party Integration Boundary**: External links to official government scheme portals
+1. **Browser → Same-Origin Proxy (`/ai/*`, `/core/*`)**: Vite dev proxy (`vite.config.ts`) and Vercel rewrites (`vercel.json`) forward browser traffic to FastAPI and Express. All browser input is untrusted.
+2. **Client → Supabase Auth**: OAuth / email-password session issuance and token refresh.
+3. **Express → Supabase Auth / HS256 JWT verifier**: `server/src/middleware/auth.ts` validates bearer tokens before payment mutations.
+4. **Express → PostgreSQL**: `server/src/db.ts` pool connects to PostgreSQL (falls back to in-memory `Map`/`Set` in `payment.service.ts` when DB errors occur).
+5. **Payment Gateways (Razorpay / YouPI) → Express Webhook**: `POST /api/v1/payments/webhook` receives raw JSON body + HMAC signature header.
+6. **Express → YouPI API**: Outbound server-to-server HTTP requests in `server/src/payments/youpi.ts`.
+7. **FastAPI → Local Serialized Artifacts**: `main.py` loads `tfidf.joblib`, `schemes.pkl`, `rules/schemes.json`, and `rules/schemes_extracted.json` from local disk at startup.
 
 ---
 
 ## 3. Actors
 
 | Actor | Description | Trust Level |
-|-------|-------------|-------------|
-| End User | Person using the application to check eligibility | Trusted (local user only) |
-| Attacker (Client-side) | Malicious actor attempting XSS, data theft via browser extensions | Untrusted |
-| Figma Make Infrastructure | Platform serving the application | Trusted (per Figma's security) |
-| Third-party Scheme Portals | External government websites linked from the app | Untrusted (user navigates away) |
+|---|---|---|
+| Indian Citizen / Applicant | Discovers schemes, checks eligibility, views guides, pays optional service fee | Untrusted input |
+| Unauthenticated Internet Client | Hits public endpoints (`/health`, `/ai/*`, `/core/*`) | Untrusted |
+| Authenticated Customer | Holds a Supabase JWT / session token | Partially trusted (own resources only) |
+| Payment Gateway (Razorpay / YouPI) | Sends signed webhook notifications | Trusted only after HMAC signature verification |
+| Hosting Platforms (Vercel / Render) | Serve frontend, reverse-proxy APIs, host backends | Trusted infrastructure |
+| Local/Supply-Chain Attacker | Compromises npm/PyPI package or local serialized model artifact | Untrusted |
 
 ---
 
 ## 4. Entry Points
 
-| Entry Point | Location | Description | Protection |
-|-------------|----------|-------------|------------|
-| Root Route (`/`) | `src/App.tsx` → `SignInCard` | Cosmetic sign-in form (no auth) | None required (no real auth) |
-| Dashboard Route (`/dashboard`) | `src/App.tsx` → `Dashboard` | Main application dashboard | Client-side routing only |
-| Assessment Routes | `/assessment/*` | Document upload, processing, scheme evaluation | Client-side routing only |
-| Static Assets | `/images/*`, `/*.js`, `/*.css` | Images, compiled JS/CSS | Served via Figma Make/CDN |
-| External Links | Various components | Links to official government scheme portals | `rel="noreferrer"` prevents opener access |
+- **Frontend SPA:** `/`, `/dashboard`, `/assessment/*`, `/reviews`, `/payment/history`, `/settings`, `/demo/*` (`src/App.tsx`).
+- **FastAPI AI Backend (`/ai/*`):** `GET /health`, `POST /api/v1/search`, `POST /api/v1/eligibility`, `GET /api/v1/schemes`, `GET /api/v1/schemes/stats`, `GET /api/v1/schemes/{scheme_id}/guide` (`main.py`).
+- **Express Core & Payment Backend (`/core/*`):** `GET /health`, `GET /api/v1/cases`, `GET /api/v1/cases/:caseId`, `GET /api/v1/evaluations/:schemeId`, `GET /api/v1/reviews`, `POST /api/v1/jobs`, `POST /api/v1/jobs/:jobId/tick`, `GET /api/v1/currency/:amount`, `POST /api/v1/applications`, `GET /api/v1/applications/:id/quote`, `POST /api/v1/quotes/:id/approve`, `POST /api/v1/payments/create-order`, `POST /api/v1/payments/verify`, `GET /api/v1/payments/history`, `POST /api/v1/payments/webhook` (`server/src/index.ts`, `payment.routes.ts`).
 
 ---
 
-## 5. Threats
+## 5. Threats & Findings
 
-| Threat ID | Threat | Description | Attack Vector |
-|-----------|--------|-------------|---------------|
-| T-1 | Client-side Data Exposure | Malicious JS could read application state | Browser extension, XSS (if present) |
-| T-2 | Session Hijacking | Stealing user interaction state | XSS, malicious extension |
-| T-3 | Clickjacking | Tricking user into clicking invisible elements | Malicious iframe embedding |
-| T-4 | Information Disclosure via DevTools | User accidentally exposing data in console/devtools | Social engineering, shoulder surfing |
-| T-5 | Dependency Vulnerability Exploitation | Exploiting known vulns in npm packages | Compromised dependency, malicious update |
-| T-6 | Misleading Information | Displaying incorrect eligibility results | Compromised build, supply chain attack |
+### T-1 — Silent Auth Downgrade to Demo Session on Real Supabase OAuth Errors
+- **Classification:** Confirmed vulnerability
+- **Severity →** HIGH
+- **Evidence →** `src/lib/supabase.ts` (`signInWithGoogle`, lines 61–73) catches OAuth errors and exceptions and calls `setDemoGoogleSession()` even when `isSupabaseConfigured` is `true`, writing `demo-google-token` into `localStorage`.
+- **Risk →** Users believe they signed in with Google when OAuth actually failed; backend in production rejects `demo-google-token` with `401`, while offline fallback in `src/lib/paymentApi.ts` masks failures with mock data.
+- **Affected location →** `src/lib/supabase.ts`, `src/lib/paymentApi.ts`
+- **Why it matters →** Breaks authentication integrity and confuses real vs. simulated sessions.
+- **Recommended fix →** Return `{ error }` on real Supabase failures instead of calling `setDemoGoogleSession()`. Restrict demo sessions strictly to explicit dev mode.
+
+### T-2 — Disabled TLS Certificate Verification for Production PostgreSQL
+- **Classification:** Confirmed vulnerability
+- **Severity →** HIGH
+- **Evidence →** `server/src/db.ts` (lines 12–15): `ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined`.
+- **Risk →** Allows man-in-the-middle interception of database credentials, applicant data, and payment records between Express and PostgreSQL.
+- **Affected location →** `server/src/db.ts`
+- **Why it matters →** Violates transport security for financial/PII storage.
+- **Recommended fix →** Use `rejectUnauthorized: true` with the provider's CA bundle (`sslmode=verify-full`) in production.
+
+### T-3 — Ephemeral In-Memory Payment & Webhook State Fallback
+- **Classification:** Security weakness
+- **Severity →** HIGH
+- **Evidence →** `server/src/payments/payment.service.ts` uses `applicationsStore`, `quotesStore`, `paymentsStore` (`Map`), and `webhookEventsStore` (`Set`) and swallows DB write errors with `console.warn`.
+- **Risk →** On Render free-tier restarts or multi-instance scaling, payment records and webhook idempotency keys vanish, enabling lost receipts or duplicate webhook processing.
+- **Affected location →** `server/src/payments/payment.service.ts`
+- **Why it matters →** Financial audit trails must be durable and ACID-backed.
+- **Recommended fix →** In production, fail closed (`503`) if PostgreSQL writes fail; persist webhook event IDs in a unique-indexed DB table.
+
+### T-4 — Unauthenticated Express Core Endpoints
+- **Classification:** Missing control
+- **Severity →** HIGH
+- **Evidence →** `server/src/index.ts` mounts `/api/v1/cases`, `/api/v1/cases/:caseId`, `/api/v1/evaluations/:schemeId`, `/api/v1/reviews`, `/api/v1/jobs`, `/api/v1/jobs/:jobId/tick` without `requireAuth`; `server/src/api.ts` returns shared in-memory demo data (`demoCase`, `reviewCases`).
+- **Risk →** Once backed by real user data, any unauthenticated caller could enumerate or mutate another user's cases and jobs.
+- **Affected location →** `server/src/index.ts`, `server/src/api.ts`
+- **Why it matters →** Multi-user isolation requires authenticated ownership checks on every non-public resource.
+- **Recommended fix →** Attach `requireAuth` and filter all queries by `req.user.id` when moving off mock data.
+
+### T-5 — Token Storage in Browser `localStorage` (XSS Exposure)
+- **Classification:** Security weakness
+- **Severity →** MEDIUM
+- **Evidence →** `src/lib/supabase.ts` and `src/lib/context/AuthContext.tsx` persist `access_token` (`schemeguide_token`) and full session (`schemeguide_session`) in `localStorage`.
+- **Risk →** Any XSS vulnerability or malicious browser extension can read bearer tokens and impersonate the user.
+- **Affected location →** `src/lib/supabase.ts`, `src/lib/context/AuthContext.tsx`, `src/lib/paymentApi.ts`
+- **Why it matters →** Bearer tokens in `localStorage` lack `HttpOnly` protection.
+- **Recommended fix →** Add a strict Content Security Policy; consider BFF `HttpOnly; Secure; SameSite=Lax` cookies for production sessions, and avoid copying tokens into a second `localStorage` key.
+
+### T-6 — Missing Rate Limiting & Request Throttling
+- **Classification:** Missing control
+- **Severity →** MEDIUM
+- **Evidence →** Neither `main.py` nor `server/src/index.ts` configures rate limiting on `/api/v1/search`, `/api/v1/eligibility`, `/api/v1/payments/*`, or `/api/v1/applications`.
+- **Risk →** Automated flooding can exhaust Render free-tier 512 MB RAM/CPU (especially TF-IDF matrix scoring and 600-scheme eligibility evaluation) or abuse quote/order creation.
+- **Affected location →** `main.py`, `server/src/index.ts`
+- **Why it matters →** Availability and payment-gateway quota protection.
+- **Recommended fix →** Add per-IP and per-user rate limiting at the edge (Cloudflare/Vercel) and in Express/FastAPI middleware.
+
+### T-7 — Insecure Deserialization Surface (`pickle` / `joblib`)
+- **Classification:** Potential risk requiring verification
+- **Severity →** MEDIUM
+- **Evidence →** `main.py` (lines 38–40), `ask.py`, `build_tfidf.py`, `clean_data.py`, `main_agent.py` call `joblib.load()` / `pickle.load()`.
+- **Risk →** Arbitrary code execution if `tfidf.joblib` or `schemes.pkl` is ever replaced with an untrusted file.
+- **Affected location →** `main.py`, `ask.py`, `build_tfidf.py`, `clean_data.py`, `main_agent.py`
+- **Why it matters →** Pickle deserialization is unsafe on untrusted bytes.
+- **Recommended fix →** Verify artifact integrity (SHA-256 checksum at load time) or replace `schemes.pkl` with JSON.
+
+### T-8 — Missing Amount Reconciliation on Webhook Capture
+- **Classification:** Security weakness
+- **Severity →** MEDIUM
+- **Evidence →** `server/src/payments/payment.service.ts` (`processWebhook`) transitions payment status to `CAPTURED` on `payment.captured` / `order.paid` without asserting that the webhook's `amount` equals `payment.amountPaise` and `currency === 'INR'`.
+- **Risk →** A partial/mismatched payment event could mark a full service fee paid.
+- **Affected location →** `server/src/payments/payment.service.ts`
+- **Why it matters →** Core financial integrity invariant.
+- **Recommended fix →** Verify `webhookAmount === payment.amountPaise && webhookCurrency === payment.currency` before transitioning to `CAPTURED`.
+
+### T-9 — Heuristic Eligibility Extraction Accuracy Risk
+- **Classification:** Potential risk requiring verification
+- **Severity →** MEDIUM
+- **Evidence →** `scripts/build_all_schemes.py` extracted 580 additional scheme rules using conservative regexes from myScheme PDFs (`rules/schemes.json`: 484 state, 74 income, 72 age, 55 category, 44 gender).
+- **Risk →** Citizens could see incomplete or slightly inaccurate `eligible` / `not_eligible` outcomes for schemes whose complex PDF rules were not parsed into structured criteria.
+- **Affected location →** `scripts/build_all_schemes.py`, `rules/schemes.json`
+- **Why it matters →** Financial policy misinformation carries real citizen harm if unverified.
+- **Recommended fix →** Clearly display verification dates/status and audit high-traffic scheme rules manually against official portals.
 
 ---
 
-## 6. Attack Scenarios
+## 6. Existing Mitigations (Verified in Code)
 
-| Scenario | Description | Likelihood | Impact |
-|----------|-------------|------------|--------|
-| S-1 | Malicious Browser Extension | User installs extension that reads React state or localStorage | Medium | Low (no sensitive data stored) |
-| S-2 | Dependency Supply Chain Attack | Attacker compromises source-map-js or similar dependency | Medium | Medium (could execute arbitrary JS in user's browser) |
-| S-3 | Phishing via Fake Scheme Links | Attacker modifies applicationUrl to point to phishing site | Low | Medium (user navigates away from app) |
-| S-4 | Data Leakage via Screenshots | User shares screenshots containing PII | Low | Low (data is mock anyway) |
-| S-5 | Clickjacking Attack | Attacker embeds app in iframe and tricks user into interactions | Low | Low (no sensitive actions possible) |
-| S-6 | DevTools Data Exposure | Developer tools left open exposes application state | Medium | Low (mock data only) |
-
----
-
-## 7. Impact Assessment
-
-- **Confidentiality Impact**: LOW - All data is mock/PII is not real, no actual data transmission
-- **Integrity Impact**: LOW - No persistent state, no backend to corrupt
-- **Availability Impact**: LOW - Dependency issues could cause UI failures but no critical infrastructure affected
-- **Overall Impact**: LOW
-
----
-
-## 8. Likelihood Assessment
-
-- **Network-based Attacks**: NONE - No network endpoints exposed
-- **Client-side Attacks**: LOW-MEDIUM - Standard browser-based threats apply
-- **Supply Chain Attacks**: MEDIUM - Dependencies could be compromised
-- **Social Engineering**: LOW - Application doesn't handle real sensitive data
-- **Physical Access**: N/A - Web application
-
----
-
-## 9. Risk Severity (Impact × Likelihood)
-
-| Risk Level | Description |
-|------------|-------------|
-| **LOW** | All identified risks - No real sensitive data, no backend, client-side only |
-| **MEDIUM** | Dependency vulnerability (source-map-js) - Could allow arbitrary JS execution |
-| **LOW** | All other threats - Mitigated by lack of real data/functionality |
-
----
-
-## 10. Existing Mitigations
-
-| Mitigation | Description | Location |
-|------------|-------------|----------|
-| M-1 | No Real Data Handling | All data is mock (`src/lib/mock/data.ts`) |
-| M-2 | No Persistent Storage | No use of localStorage, cookies, or IndexedDB |
-| M-3 | Safe External Links | All external links use `target="_blank" rel="noreferrer"` |
-| M-4 | No Actual Authentication | Sign-in is cosmetic only, no credentials transmitted |
-| M-5 | CSP Headers | Figma Make provides default CSP protection |
-| M-6 | HTTPS Enforced | Figma Make serves all content over HTTPS |
-| M-7 | Dependency Locking | package-lock.json fixes exact versions |
-
----
-
-## 11. Missing Mitigations
-
-| Mitigation | Description | Priority |
-|------------|-------------|----------|
-| M-8 | Dependency Vulnerability Patch | Update source-map-js to >=1.2.2 | **HIGH** |
-| M-9 | Security Headers Review | Verify Figma Make CSP is adequate | **LOW** |
-| M-10 | Subresource Integrity (SRI) | Consider adding SRI for CDN assets | **LOW** |
-| M-11 | Content Security Policy | Ensure strict CSP if deploying independently | **LOW** |
-| M-12 | Regular Dependency Audits | Schedule monthly npm audit checks | **LOW** |
-
----
-
-## 12. Conclusion
-
-This application poses **minimal security risk** in its current state due to:
-- No actual backend or database
-- All data is mock/hardcoded
-- No persistent storage or real authentication
-- No transmission of sensitive data
-- Standard web application protections via Figma Make
-
-**Primary Action Required**: Update source-map-js dependency to address CVE-2023-XXXX (event-loop DoS vulnerability).
-
-All other aspects follow security best practices for a client-side prototype application.
+- Cryptographic HS256 JWT verification (`SUPABASE_JWT_SECRET`) + Supabase Auth `/auth/v1/user` verification with timing-safe comparison (`server/src/middleware/auth.ts`).
+- Raw body parsing registered before `express.json()` for `/api/v1/payments/webhook` (`server/src/index.ts`).
+- Timing-safe HMAC-SHA256 verification on payment and webhook signatures (`payment.service.ts`, `youpi.ts`), with mock signatures and auto-UTR capture gated off in production.
+- Deterministic `sha256:` fallback webhook event ID for idempotency (`payment.service.ts`).
+- Integer-paise monetary arithmetic (`subtotalPaise`, `taxPaise`, `totalPaise`) with server-side calculation (`payment.service.ts`).
+- Security response headers (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`) on both FastAPI and Express.
+- Strict CORS origin allowlists (`ALLOWED_ORIGINS` / `FRONTEND_URL`).
+- Pydantic input validation (`min_length=3, max_length=1000` on search; age/income/string bounds on `UserProfile`).
+- Zero `dangerouslySetInnerHTML`, `innerHTML`, `eval()`, or `exec()` found in application source.
+- Zero `.env`, `.pem`, or `.key` files tracked in Git history.

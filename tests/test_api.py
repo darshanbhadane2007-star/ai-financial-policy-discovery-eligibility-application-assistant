@@ -5,6 +5,9 @@ def test_health():
     with TestClient(app) as client:
         response = client.get("/health")
         assert response.status_code == 200
+        assert response.headers.get("cache-control") == "no-store"
+        assert response.headers.get("x-frame-options") == "DENY"
+        assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         data = response.json()
         assert data["status"] == "ok"
         assert data["model_loaded"] is True
@@ -17,6 +20,9 @@ def test_search_real_query():
             json={"profile": "farmer, 45, Maharashtra, low income"}
         )
         assert response.status_code == 200
+        assert response.headers.get("cache-control") == "no-store"
+        assert response.headers.get("x-frame-options") == "DENY"
+        assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         data = response.json()
         assert data["query"] == "farmer, 45, Maharashtra, low income"
         matches = data["matches"]
@@ -64,3 +70,64 @@ def test_search_service_unavailable():
             assert response.status_code == 503
         finally:
             resources["docs"] = saved_docs
+
+
+def test_eligibility_full_catalog():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/eligibility",
+            json={
+                "age": 35,
+                "annual_income": 80000,
+                "state": "Assam",
+                "gender": "female",
+                "category": "SC",
+            },
+        )
+        assert response.status_code == 200
+        results = response.json()["results"]
+        assert len(results) >= 500
+        order = {"eligible": 0, "unknown": 1, "not_eligible": 2}
+        ranks = [order[r["status"]] for r in results]
+        assert ranks == sorted(ranks)
+
+
+def test_scheme_guide_returns_real_content():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/schemes/aaby/guide")
+        assert response.status_code == 200
+        guide = response.json()
+        assert guide["scheme_id"] == "aaby"
+        assert "are you sure" not in guide["scheme_name"].lower()
+        assert guide["official_link"] != ""
+        assert guide["required_documents"] != "not stated in source"
+        assert guide["application_steps"] != "not stated in source"
+
+
+def test_scheme_guide_not_found():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/schemes/does-not-exist-xyz/guide")
+        assert response.status_code == 404
+
+
+def test_schemes_catalog_and_stats():
+    with TestClient(app) as client:
+        stats_res = client.get("/api/v1/schemes/stats")
+        assert stats_res.status_code == 200
+        assert stats_res.headers.get("x-content-type-options") == "nosniff"
+        stats = stats_res.json()
+        assert stats["total_schemes"] >= 550
+        assert stats["with_documents"] >= 550
+        assert stats["with_application_steps"] >= 550
+
+        list_res = client.get("/api/v1/schemes?q=tractor&limit=10")
+        assert list_res.status_code == 200
+        body = list_res.json()
+        assert body["total"] >= 1
+        assert len(body["items"]) >= 1
+
+        search_res = client.post("/api/v1/search", json={"profile": "farmer tractor subsidy Gujarat"})
+        assert search_res.status_code == 200
+        matches = search_res.json()["matches"]
+        assert len(matches) >= 1
+        assert any(m.get("scheme_id") for m in matches)

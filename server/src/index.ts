@@ -8,7 +8,25 @@ import { getCase, listCases, getEvaluation, listReviews, makeJob, tickJob, curre
 import { paymentRouter, handleWebhookRoute } from './payments/payment.routes';
 
 const app = express();
-app.use(cors({ origin: process.env.FRONTEND_URL || '*' }));
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'DENY');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+app.use(
+  cors({
+    origin: allowedOrigins.length > 0 ? allowedOrigins : process.env.NODE_ENV === 'production' ? false : '*',
+  })
+);
 
 // Webhook route MUST receive raw body for HMAC cryptographic verification
 app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json' }), handleWebhookRoute);
@@ -137,21 +155,25 @@ const PORT = Number(process.env.PORT) || 8080;
 let server: ReturnType<typeof app.listen>;
 const start = async () => {
   try {
-    // Ensure connection pool is ready before accepting requests
+    // Check connection pool
     await pool.query('SELECT NOW()');
-
-    server = app.listen(PORT, () => {
-      console.log(`🚀 SchemeGuide backend listening on http://0.0.0.0:${PORT}`);
-      console.log(`📊 Health: http://0.0.0.0:${PORT}/health`);
-      console.log(`🔌 API base: http://0.0.0.0:${PORT}/api/v1/`);
-    });
-  } catch (err) {
-    console.error('❌ Failed to start server:', err);
-    process.exit(1);
+    console.log('✅ PostgreSQL database connected successfully');
+  } catch (err: any) {
+    console.warn('⚠️ PostgreSQL database not available, running in degraded DB mode:', err?.message || err);
   }
+
+  server = app.listen(PORT, () => {
+    console.log(`🚀 SchemeGuide backend listening on http://0.0.0.0:${PORT}`);
+    console.log(`📊 Health: http://0.0.0.0:${PORT}/health`);
+    console.log(`🔌 API base: http://0.0.0.0:${PORT}/api/v1/`);
+  });
 };
 
-start();
+export { app };
+
+if (process.env.NODE_ENV !== 'test') {
+  start();
+}
 
 // Graceful shutdown on SIGTERM — closes both HTTP and DB pools.
 process.on('SIGTERM', async () => {

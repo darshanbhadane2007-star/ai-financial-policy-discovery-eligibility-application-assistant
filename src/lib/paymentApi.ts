@@ -5,8 +5,11 @@ import type {
   PaymentReceipt,
 } from './types';
 
+export const LEGAL_DISCLAIMER =
+  'SchemeGuide charges a transparent service fee for eligibility analysis and application preparation assistance. Government benefits and welfare grants themselves are free and funded by government authorities.';
+
 export const PAYMENT_API_BASE_URL = (
-  import.meta.env.VITE_PAYMENT_API_URL || 'http://localhost:8080'
+  import.meta.env.VITE_API_URL || '/core'
 ).replace(/\/+$/, '');
 
 export function formatPaiseToInr(paise: number): string {

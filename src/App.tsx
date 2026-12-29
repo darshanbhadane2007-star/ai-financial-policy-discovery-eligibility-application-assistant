@@ -12,6 +12,9 @@ import { Reviews } from './pages/Reviews';
 import { Guidance } from './pages/Guidance';
 import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
 import { Settings } from './pages/Settings';
+import { LiquidNavbarDemo } from './pages/LiquidNavbarDemo';
+import { PeakChartDemo } from './pages/PeakChartDemo';
+import { PaymentFormDemo } from './pages/PaymentFormDemo';
 
 function Shell404() {
   const navigate = useNavigate();
@@ -41,6 +44,13 @@ const SHELL_ROUTES = [
   { path: '/reviews', element: <Reviews /> },
   { path: '/payment/history', element: <PaymentHistoryPage /> },
   { path: '/settings', element: <Settings /> },
+  ...(import.meta.env.DEV
+    ? [
+        { path: '/demo/liquid-navbar', element: <LiquidNavbarDemo /> },
+        { path: '/demo/peak-chart', element: <PeakChartDemo /> },
+        { path: '/demo/payment-form', element: <PaymentFormDemo /> },
+      ]
+    : []),
 ];
 
 function AuthedApp() {

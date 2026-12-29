@@ -6,13 +6,18 @@ import { Pool } from 'pg';
 
 const connectionString =
   process.env.DATABASE_URL ||
-  'postgresql://postgres:postgres@localhost:5432/schemeguide';
+  (process.env.NODE_ENV === 'production'
+    ? ''
+    : 'postgresql://postgres:postgres@localhost:5432/schemeguide');
+if (process.env.NODE_ENV === 'production' && !connectionString) {
+  throw new Error('DATABASE_URL must be configured in production');
+}
 
 export const pool = new Pool({
   connectionString,
   ssl:
     process.env.NODE_ENV === 'production'
-      ? { rejectUnauthorized: false }
+      ? { rejectUnauthorized: true }
       : undefined,
   max: 10, // max connections in pool
   idleTimeoutMillis: 30000,
