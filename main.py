@@ -1,4 +1,4 @@
-import os, pickle, re, json
+import os, pickle, re, json, uuid
 from contextlib import asynccontextmanager
 
 import joblib
@@ -11,6 +11,8 @@ from typing import Optional, List, Dict, Any
 from rules.engine import UserProfile, SchemeEligibilityResult, evaluate_scheme_eligibility
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TFIDF_PATH = os.path.join(BASE_DIR, "tfidf.joblib")
+SCHEMES_PKL_PATH = os.path.join(BASE_DIR, "schemes.pkl")
 SCHEMES_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes.json")
 EXTRACTED_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes_extracted.json")
 
@@ -20,6 +22,7 @@ STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh
           "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
           "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu", "Ladakh",
           "Puducherry", "Chandigarh", "Lakshadweep", "Andaman", "Dadra", "Daman"]
+STATE_PATTERNS = [(s.lower(), re.compile(rf"\b{re.escape(s.lower())}\b")) for s in STATES]
 EXPAND = {
     "farmer": "agriculture crop kisan cultivation land", "farming": "agriculture crop kisan land",
     "student": "scholarship education students", "woman": "women girl mahila",
@@ -35,8 +38,8 @@ resources = state  # backwards-compatible alias for tests and modules
 async def lifespan(app):
     try:
         print("Loading TF-IDF model and scheme documents...")
-        state["vec"], state["mat"] = joblib.load("tfidf.joblib")
-        with open("schemes.pkl", "rb") as f:
+        state["vec"], state["mat"] = joblib.load(TFIDF_PATH)
+        with open(SCHEMES_PKL_PATH, "rb") as f:
             state["docs"] = pickle.load(f)
         state["low"] = [d["text"].lower() for d in state["docs"]]
 
@@ -63,16 +66,20 @@ app = FastAPI(title="Scheme Search & Discovery API", lifespan=lifespan)
 
 @app.middleware("http")
 async def security_and_no_store(request, call_next):
+    incoming_id = request.headers.get("x-request-id", "").strip()
+    req_id = incoming_id if incoming_id and len(incoming_id) <= 64 else str(uuid.uuid4())
     r = await call_next(request)
+    r.headers["X-Request-Id"] = req_id
     r.headers["Cache-Control"] = "no-store"
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return r
 
+is_prod = os.getenv("ENV", os.getenv("APP_ENV", "dev")).lower() == "production"
 origins = [o.strip().rstrip("/") for o in
-           os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ["*"],
+           os.getenv("ALLOWED_ORIGINS", "" if is_prod else "http://localhost:5173").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ([] if is_prod else ["*"]),
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
@@ -100,6 +107,13 @@ def health():
             "index_size": len(docs) if docs else 0}
 
 
+@app.get("/ready")
+def ready():
+    if state["docs"] is None or state["vec"] is None or not state["schemes"]:
+        raise HTTPException(status_code=503, detail="Search index or scheme rules not ready")
+    return {"status": "ready", "index_size": len(state["docs"]), "schemes_loaded": len(state["schemes"])}
+
+
 @app.post("/api/v1/search")
 def search(req: SearchRequest):
     if state["docs"] is None or state["vec"] is None:
@@ -109,9 +123,8 @@ def search(req: SearchRequest):
     extra = " ".join(v for k, v in EXPAND.items() if k in words)
     q = state["vec"].transform([f"{req.profile} {extra}"])
     scores = (state["mat"] @ q.T).toarray().ravel()
-    for s in STATES:  # shortcut: only boosts, so central schemes still appear; upgrade to filters if needed
-        if s.lower() in ql:
-            pat = re.compile(rf"\b{re.escape(s.lower())}\b")
+    for s_low, pat in STATE_PATTERNS:  # shortcut: only boosts, so central schemes still appear; upgrade to filters if needed
+        if s_low in ql:
             mask = np.fromiter((bool(pat.search(t)) for t in state["low"]),
                                dtype=bool, count=len(state["low"]))
             scores = scores * np.where(mask, 2.0, 1.0)
