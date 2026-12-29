@@ -15,7 +15,7 @@ import type {
   PaymentReceipt,
   QuoteItem,
 } from '../types';
-import { pool } from '../db';
+import { pool, withClient } from '../db';
 
 // ---------------------------------------------------------------------------
 // In-memory fallback stores for local dev/testing
@@ -42,7 +42,7 @@ export async function createCustomerApplication(params: {
   caseId?: string;
   serviceRequired: string;
 }): Promise<{ application: CustomerApplication; quote: ServiceQuote }> {
-  const appId = `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const appId = `app_${crypto.randomUUID()}`;
   const now = new Date().toISOString();
 
   const application: CustomerApplication = {
@@ -80,7 +80,7 @@ export async function createCustomerApplication(params: {
   const taxPaise = Math.round(subtotalPaise * 0.18); // 18% GST in integer paise
   const totalPaise = subtotalPaise + taxPaise;
 
-  const quoteId = `quote_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const quoteId = `quote_${crypto.randomUUID()}`;
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(); // 7 days validity
 
   const quote: ServiceQuote = {
@@ -165,12 +165,86 @@ export async function getQuoteForApplication(
   throw new Error('Service quote not found or access denied');
 }
 
+async function loadQuote(quoteId: string, userId: string): Promise<ServiceQuote | undefined> {
+  const mem = quotesStore.get(quoteId);
+  if (mem && mem.userId === userId) return mem;
+  try {
+    const res = await pool.query(
+      `SELECT * FROM service_quotes WHERE id = $1 AND user_id = $2 LIMIT 1`,
+      [quoteId, userId]
+    );
+    if (res.rows.length > 0) {
+      const r = res.rows[0];
+      const q: ServiceQuote = {
+        id: r.id,
+        applicationId: r.application_id,
+        userId: r.user_id,
+        items: r.items,
+        subtotalPaise: r.subtotal_paise,
+        taxPaise: r.tax_paise,
+        totalPaise: r.total_paise,
+        currency: r.currency,
+        status: r.status,
+        approvedAt: r.approved_at,
+        expiresAt: r.expires_at,
+        createdAt: r.created_at,
+      };
+      quotesStore.set(q.id, q);
+      return q;
+    }
+  } catch (err) {
+    console.warn('[DB] loadQuote error:', (err as Error).message);
+  }
+  return undefined;
+}
+
+async function loadPayment(orderId: string, paymentId: string | undefined, userId?: string): Promise<PaymentRecord | undefined> {
+  const mem = paymentsStore.get(orderId) || (paymentId ? paymentsStore.get(paymentId) : undefined);
+  if (mem && (!userId || mem.userId === userId)) return mem;
+  try {
+    const params: any[] = [orderId];
+    let sql = `SELECT * FROM payments WHERE razorpay_order_id = $1`;
+    if (userId) {
+      sql += ` AND user_id = $2`;
+      params.push(userId);
+    }
+    sql += ` LIMIT 1`;
+    const res = await pool.query(sql, params);
+    if (res.rows.length > 0) {
+      const r = res.rows[0];
+      const p: PaymentRecord = {
+        id: r.id,
+        applicationId: r.application_id,
+        quoteId: r.quote_id,
+        userId: r.user_id,
+        gateway: r.gateway,
+        razorpayOrderId: r.razorpay_order_id,
+        razorpayPaymentId: r.razorpay_payment_id || undefined,
+        amountPaise: r.amount_paise,
+        currency: r.currency,
+        status: r.status,
+        paymentMethod: r.payment_method || undefined,
+        verifiedAt: r.verified_at || undefined,
+        capturedAt: r.captured_at || undefined,
+        failureReason: r.failure_reason || undefined,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      };
+      paymentsStore.set(p.razorpayOrderId || orderId, p);
+      return p;
+    }
+  } catch (err) {
+    console.warn('[DB] loadPayment error:', (err as Error).message);
+  }
+  return undefined;
+}
+
 export async function approveServiceQuote(
   quoteId: string,
   userId: string
 ): Promise<ServiceQuote> {
-  const quote = quotesStore.get(quoteId);
-  if (!quote || quote.userId !== userId) {
+  const quote = await loadQuote(quoteId, userId);
+  if (!quote) {
     throw new Error('Quote not found or access denied');
   }
 
@@ -225,8 +299,8 @@ export async function createPaymentOrder(
   payeeName: string;
   quote: ServiceQuote;
 }> {
-  const quote = quotesStore.get(quoteId);
-  if (!quote || quote.userId !== userId) {
+  const quote = await loadQuote(quoteId, userId);
+  if (!quote) {
     throw new Error('Quote not found or access denied');
   }
 
@@ -239,7 +313,7 @@ export async function createPaymentOrder(
     throw new Error('Quote has expired');
   }
 
-  const orderId = `order_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const orderId = `order_${crypto.randomUUID()}`;
   const youpiSession = await createYoupiPaymentSession({
     orderId,
     amountPaise: quote.totalPaise,
@@ -252,7 +326,7 @@ export async function createPaymentOrder(
 
   const now = new Date().toISOString();
   const payment: PaymentRecord = {
-    id: `pay_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    id: `pay_${crypto.randomUUID()}`,
     applicationId: quote.applicationId,
     quoteId: quote.id,
     userId,
@@ -314,9 +388,13 @@ export async function verifyPaymentSignature(params: {
 }): Promise<PaymentReceipt> {
   const { orderId, paymentId, signature, utr, userId } = params;
 
-  let payment = paymentsStore.get(orderId) || paymentsStore.get(paymentId);
-  if (!payment || payment.userId !== userId) {
+  let payment = await loadPayment(orderId, paymentId, userId);
+  if (!payment) {
     throw new Error('Payment record not found or access denied');
+  }
+
+  if (payment.status === 'REFUNDED') {
+    throw new Error('Payment has already been refunded');
   }
 
   let isValid = false;
@@ -371,10 +449,18 @@ export async function verifyPaymentSignature(params: {
     payment.status = 'FAILED';
     payment.failureReason = 'Invalid payment signature or missing UPI UTR reference';
     payment.updatedAt = new Date().toISOString();
+    try {
+      await pool.query(
+        `UPDATE payments SET status = 'FAILED', failure_reason = $1, updated_at = $2 WHERE razorpay_order_id = $3 AND status <> 'CAPTURED'`,
+        [payment.failureReason, payment.updatedAt, orderId]
+      );
+    } catch (err) {
+      console.warn('[DB] verifyPaymentSignature failure persist error:', (err as Error).message);
+    }
     throw new Error('Payment verification failed: Signature mismatch or invalid UTR');
   }
 
-  // Update states
+  // Update states atomically inside a DB transaction when PostgreSQL is reachable
   const now = new Date().toISOString();
   payment.status = 'CAPTURED';
   payment.razorpayPaymentId = paymentId;
@@ -394,20 +480,27 @@ export async function verifyPaymentSignature(params: {
     app.updatedAt = now;
   }
 
-  // Sync DB
   try {
-    await pool.query(
-      `UPDATE payments SET status = 'CAPTURED', razorpay_payment_id = $1, verified_at = $2, captured_at = $2, updated_at = $2 WHERE razorpay_order_id = $3`,
-      [paymentId, now, orderId]
-    );
-    if (quote) {
-      await pool.query(`UPDATE service_quotes SET status = 'PAID' WHERE id = $1`, [quote.id]);
-    }
-    if (app) {
-      await pool.query(`UPDATE customer_applications SET application_status = 'PAID', updated_at = $1 WHERE id = $2`, [now, app.id]);
-    }
+    await withClient(async (client) => {
+      await client.query('BEGIN');
+      try {
+        await client.query(
+          `UPDATE payments SET status = 'CAPTURED', razorpay_payment_id = $1, verified_at = $2, captured_at = $2, updated_at = $2 WHERE razorpay_order_id = $3`,
+          [paymentId, now, orderId]
+        );
+        await client.query(`UPDATE service_quotes SET status = 'PAID' WHERE id = $1`, [payment.quoteId]);
+        await client.query(
+          `UPDATE customer_applications SET application_status = 'PAID', updated_at = $1 WHERE id = $2`,
+          [now, payment.applicationId]
+        );
+        await client.query('COMMIT');
+      } catch (txErr) {
+        await client.query('ROLLBACK');
+        throw txErr;
+      }
+    });
   } catch (err) {
-    console.warn('[DB] verifyPaymentSignature error:', (err as Error).message);
+    console.warn('[DB] verifyPaymentSignature transaction error:', (err as Error).message);
   }
 
   return generateReceipt(payment, quote, app);
@@ -460,17 +553,17 @@ export async function processWebhook(
   const contentHash = crypto.createHash('sha256').update(bodyString).digest('hex');
   const eventId = event.id || event.deliveryId || `sha256:${contentHash}`;
 
-  // Idempotency check
+  // Check in-memory idempotency cache first (DB UNIQUE constraint checked below inside tx)
   if (webhookEventsStore.has(eventId)) {
     return { processed: false, reason: 'Duplicate event already processed' };
   }
-  webhookEventsStore.add(eventId);
 
   const orderId = event.orderId || event.payload?.payment?.entity?.order_id;
-  if (orderId && paymentsStore.has(orderId)) {
-    const payment = paymentsStore.get(orderId)!;
-    const now = new Date().toISOString();
+  const payment = orderId ? await loadPayment(orderId, undefined) : undefined;
+  const now = new Date().toISOString();
 
+  // Validate amount/currency BEFORE recording idempotency so bad payloads do not poison retries
+  if (payment) {
     if (
       event.event === 'RECONCILED' ||
       event.event === 'OBSERVED_SUCCESS' ||
@@ -489,10 +582,10 @@ export async function processWebhook(
       }
 
       payment.status = 'CAPTURED';
-      payment.paymentMethod = event.method || 'UPI';
+      payment.paymentMethod = event.method || entity?.method || 'UPI';
       payment.utr = event.utr || payment.utr;
-      payment.capturedAt = now;
-      payment.verifiedAt = now;
+      payment.capturedAt = payment.capturedAt || now;
+      payment.verifiedAt = payment.verifiedAt || now;
       payment.updatedAt = now;
 
       const quote = quotesStore.get(payment.quoteId);
@@ -503,13 +596,65 @@ export async function processWebhook(
         app.applicationStatus = 'PAID';
         app.updatedAt = now;
       }
-    } else if (event.event === 'payment.failed' || event.event === 'FAILED') {
+    } else if (
+      (event.event === 'payment.failed' || event.event === 'FAILED') &&
+      payment.status !== 'CAPTURED' &&
+      payment.status !== 'REFUNDED'
+    ) {
+      // Never downgrade an already CAPTURED/REFUNDED payment on out-of-order failure events
       payment.status = 'FAILED';
       payment.failureReason = event.reason || event.error_description || 'Payment failed';
       payment.updatedAt = now;
     }
   }
 
+  let duplicateInDb = false;
+  try {
+    await withClient(async (client) => {
+      await client.query('BEGIN');
+      try {
+        const ins = await client.query(
+          `INSERT INTO payment_webhook_events (id, event_id, event_type, payload, processing_status, received_at, processed_at)
+           VALUES ($1, $2, $3, $4, 'PROCESSED', $5, $5)
+           ON CONFLICT (event_id) DO NOTHING
+           RETURNING id`,
+          [`whe_${crypto.randomUUID()}`, eventId, String(event.event || 'unknown'), JSON.stringify(event), now]
+        );
+        if (ins.rowCount === 0) {
+          duplicateInDb = true;
+          await client.query('ROLLBACK');
+          return;
+        }
+        if (payment && payment.status === 'CAPTURED') {
+          await client.query(
+            `UPDATE payments SET status = 'CAPTURED', payment_method = $1, verified_at = $2, captured_at = $2, updated_at = $2 WHERE razorpay_order_id = $3`,
+            [payment.paymentMethod || 'UPI', now, payment.razorpayOrderId]
+          );
+          await client.query(`UPDATE service_quotes SET status = 'PAID' WHERE id = $1`, [payment.quoteId]);
+          await client.query(
+            `UPDATE customer_applications SET application_status = 'PAID', updated_at = $1 WHERE id = $2`,
+            [now, payment.applicationId]
+          );
+        } else if (payment && payment.status === 'FAILED') {
+          await client.query(
+            `UPDATE payments SET status = 'FAILED', failure_reason = $1, updated_at = $2 WHERE razorpay_order_id = $3 AND status NOT IN ('CAPTURED', 'REFUNDED')`,
+            [payment.failureReason || 'Payment failed', now, payment.razorpayOrderId]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (txErr) {
+        await client.query('ROLLBACK');
+        throw txErr;
+      }
+    });
+  } catch (err) {
+    console.warn('[DB] processWebhook persistence error:', (err as Error).message);
+  }
+
+  webhookEventsStore.add(eventId);
+  if (duplicateInDb) {
+    return { processed: false, reason: 'Duplicate event already processed' };
+  }
   return { processed: true };
 }
 
@@ -522,14 +667,64 @@ export async function getUserPaymentHistory(userId: string): Promise<{
   applications: CustomerApplication[];
   quotes: ServiceQuote[];
 }> {
-  const userPayments = Array.from(paymentsStore.values()).filter((p) => p.userId === userId);
-  const userApps = Array.from(applicationsStore.values()).filter((a) => a.userId === userId);
-  const userQuotes = Array.from(quotesStore.values()).filter((q) => q.userId === userId);
+  try {
+    const [payRes, appRes, quoteRes] = await Promise.all([
+      pool.query(`SELECT * FROM payments WHERE user_id = $1 ORDER BY created_at DESC`, [userId]),
+      pool.query(`SELECT * FROM customer_applications WHERE user_id = $1 ORDER BY created_at DESC`, [userId]),
+      pool.query(`SELECT * FROM service_quotes WHERE user_id = $1 ORDER BY created_at DESC`, [userId]),
+    ]);
+    return {
+      payments: payRes.rows.map((r) => ({
+        id: r.id,
+        applicationId: r.application_id,
+        quoteId: r.quote_id,
+        userId: r.user_id,
+        gateway: r.gateway,
+        razorpayOrderId: r.razorpay_order_id,
+        razorpayPaymentId: r.razorpay_payment_id || undefined,
+        amountPaise: r.amount_paise,
+        currency: r.currency,
+        status: r.status,
+        paymentMethod: r.payment_method || undefined,
+        verifiedAt: r.verified_at || undefined,
+        capturedAt: r.captured_at || undefined,
+        failureReason: r.failure_reason || undefined,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })),
+      applications: appRes.rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        schemeId: r.scheme_id,
+        caseId: r.case_id || undefined,
+        applicationStatus: r.application_status,
+        serviceRequired: r.service_required,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })),
+      quotes: quoteRes.rows.map((r) => ({
+        id: r.id,
+        applicationId: r.application_id,
+        userId: r.user_id,
+        items: r.items,
+        subtotalPaise: r.subtotal_paise,
+        taxPaise: r.tax_paise,
+        totalPaise: r.total_paise,
+        currency: r.currency,
+        status: r.status,
+        approvedAt: r.approved_at || undefined,
+        expiresAt: r.expires_at,
+        createdAt: r.created_at,
+      })),
+    };
+  } catch (err) {
+    console.warn('[DB] getUserPaymentHistory fallback to memory:', (err as Error).message);
+  }
 
   return {
-    payments: userPayments,
-    applications: userApps,
-    quotes: userQuotes,
+    payments: Array.from(paymentsStore.values()).filter((p) => p.userId === userId),
+    applications: Array.from(applicationsStore.values()).filter((a) => a.userId === userId),
+    quotes: Array.from(quotesStore.values()).filter((q) => q.userId === userId),
   };
 }
 
