@@ -5,6 +5,7 @@ import { Link, useNavigate } from '../lib/router';
 import { Button, Card, Icon, Skeleton, cx } from '../components/ui';
 import { DecisionBadge, DOC_META } from '../components/domain/decision';
 import { AiDiscoveryAssistant } from '../components/domain/AiDiscoveryAssistant';
+import { PeakChart } from '../components/ui/peak-chart';
 import type { Decision } from '../lib/types';
 
 export function Dashboard() {
@@ -322,6 +323,21 @@ export function Dashboard() {
               })}
             </ul>
           </Card>
+
+          {/* Peak chart — trend visualization */}
+          <PeakChart
+            data={[
+              { x: 180, y: 120, label: 'Q1', period: 'Jan' },
+              { x: 300, y: 250, label: 'Q2', period: 'Feb' },
+              { x: 420, y: 180, label: 'Q3', period: 'Mar' },
+              { x: 540, y: 320, label: 'Q4', period: 'Apr' },
+              { x: 660, y: 280, label: 'Q5', period: 'May' },
+              { x: 780, y: 210, label: 'Q6', period: 'Jun' },
+            ]}
+            width={320}
+            height={200}
+            onPointHover={(p) => console.log('hover', p)}
+          />
         </div>
       </div>
     </div>

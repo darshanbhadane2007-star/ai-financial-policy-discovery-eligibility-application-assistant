@@ -5,14 +5,15 @@ import { useAuth } from '../../lib/context/AuthContext';
 import { Icon, cx } from '../ui';
 import { DecisionBadge } from '../domain/decision';
 import type { Decision } from '../../lib/types';
-import {
-  ShiftingDropdown,
-  DropdownItem,
-  DropdownSection,
-  DropdownLink,
-  DropdownDivider,
-} from '../ui/shifting-dropdown';
 import { LayoutDashboard, FileText, BookOpen, Scale, ShieldCheck } from 'lucide-react';
+import { LiquidNavbar, NimbusIcons, type LiquidNavItem } from '../ui/liquid-glass-navbar';
+
+const LIQUID_NAV_ITEMS: LiquidNavItem[] = [
+  { label: 'Dashboard', icon: NimbusIcons.home, fx: 'glow', href: '/dashboard' },
+  { label: 'Schemes', icon: NimbusIcons.globe, fx: 'spin', href: '/assessment/case-2025-0417/schemes' },
+  { label: 'Reviews', icon: NimbusIcons.plane, fx: 'plane', href: '/reviews' },
+  { label: 'Payments', icon: NimbusIcons.user, fx: 'wave', href: '/payment/history' },
+];
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home' },
@@ -139,74 +140,9 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         <Wordmark compact />
       </div>
 
-      {/* Shifting dropdown nav — hidden on small screens */}
-      <div className="ml-6 hidden md:block">
-        <ShiftingDropdown>
-          <DropdownItem id="assessment" label="Assessment" icon={<LayoutDashboard size={14} />}>
-            <DropdownSection title="Start">
-              <DropdownLink
-                label="New assessment"
-                description="Upload documents and evaluate schemes"
-                icon={<FileText size={14} />}
-                href="/assessment/new"
-              />
-              <DropdownLink
-                label="Dashboard"
-                description="View all active cases"
-                icon={<LayoutDashboard size={14} />}
-                href="/dashboard"
-              />
-            </DropdownSection>
-          </DropdownItem>
-
-          <DropdownItem id="schemes" label="Schemes" icon={<BookOpen size={14} />}>
-            <DropdownSection title="Browse">
-              <DropdownLink
-                label="PMEGP"
-                description="Employment generation subsidy"
-                icon={<Scale size={14} />}
-                href="/assessment/case-2025-0417/schemes/PMEGP"
-              />
-              <DropdownLink
-                label="MUDRA Shishu"
-                description="Collateral-free micro loans"
-                icon={<Scale size={14} />}
-                href="/assessment/case-2025-0417/schemes/MUDRA"
-              />
-              <DropdownLink
-                label="Stand-Up India"
-                description="Loans for SC/ST and women"
-                icon={<Scale size={14} />}
-                href="/assessment/case-2025-0417/schemes/STANDUP"
-              />
-            </DropdownSection>
-            <DropdownDivider />
-            <DropdownSection>
-              <DropdownLink
-                label="All matched schemes"
-                icon={<BookOpen size={14} />}
-                href="/assessment/case-2025-0417/schemes"
-              />
-            </DropdownSection>
-          </DropdownItem>
-
-          <DropdownItem id="review" label="Review" icon={<ShieldCheck size={14} />}>
-            <DropdownSection title="Queue">
-              <DropdownLink
-                label="Needs review"
-                description="Cases with missing or conflicting evidence"
-                icon={<ShieldCheck size={14} />}
-                href="/reviews"
-              />
-              <DropdownLink
-                label="Application guidance"
-                description="Next steps for eligible schemes"
-                icon={<FileText size={14} />}
-                href="/assessment/case-2025-0417/guidance"
-              />
-            </DropdownSection>
-          </DropdownItem>
-        </ShiftingDropdown>
+      {/* Liquid glass nav — replaces the shifting dropdown on desktop */}
+      <div className="ml-6 hidden md:flex">
+        <LiquidNavbar items={LIQUID_NAV_ITEMS} tone="light" compact={false} />
       </div>
 
       {/* Global scheme search */}
