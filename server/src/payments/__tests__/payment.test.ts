@@ -106,5 +106,26 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
     assert(history.payments.length >= 1);
     assert(history.applications.length >= 1);
     assert(history.quotes.length >= 1);
+
+    // 8. Cross-user ownership isolation check
+    const otherHistory = await getUserPaymentHistory('user_other_999');
+    assert.strictEqual(otherHistory.payments.length, 0);
+    assert.strictEqual(otherHistory.applications.length, 0);
+    assert.strictEqual(otherHistory.quotes.length, 0);
+  });
+
+  it('rejects unsigned bearer tokens and arbitrary strings on protected routes', async () => {
+    const request = (await import('supertest')).default;
+    const { app } = await import('../../index');
+
+    const resUnsigned = await request(app)
+      .get('/api/v1/payments/history')
+      .set('Authorization', 'Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJhZG1pbiJ9.');
+    assert.strictEqual(resUnsigned.status, 401);
+
+    const resRandom = await request(app)
+      .get('/api/v1/payments/history')
+      .set('Authorization', 'Bearer admin-user-id');
+    assert.strictEqual(resRandom.status, 401);
   });
 });
