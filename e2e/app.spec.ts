@@ -14,7 +14,23 @@ const VIEWPORTS = [
   { width: 1280, height: 800, name: '1280px-desktop' },
 ];
 
+async function signInFromLanding(page: import('@playwright/test').Page) {
+  await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL('**/dashboard');
+}
+
 test.describe('SchemeGuide End-to-End & Multi-Viewport Suite', () => {
+  test('Root and unauthenticated dashboard stay on login page', async ({ page }) => {
+    await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.goto('http://localhost:5173/dashboard', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  });
+
   test('App home & dashboard loads with zero console errors and captures viewports', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
@@ -22,6 +38,8 @@ test.describe('SchemeGuide End-to-End & Multi-Viewport Suite', () => {
         consoleErrors.push(msg.text());
       }
     });
+
+    await signInFromLanding(page);
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -44,6 +62,7 @@ test.describe('SchemeGuide End-to-End & Multi-Viewport Suite', () => {
 
   test('Interactive Scheme Search and Rule Evaluation Flow', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    await signInFromLanding(page);
     await page.goto('http://localhost:5173/dashboard');
 
     // Verify search tabs exist
@@ -60,6 +79,7 @@ test.describe('SchemeGuide End-to-End & Multi-Viewport Suite', () => {
   });
 
   test('Payment history page renders properly without runtime errors', async ({ page }) => {
+    await signInFromLanding(page);
     await page.goto('http://localhost:5173/payment/history', { waitUntil: 'networkidle' });
     await expect(page.locator('body')).toBeVisible();
 
@@ -69,6 +89,7 @@ test.describe('SchemeGuide End-to-End & Multi-Viewport Suite', () => {
   });
 
   test('Accessibility Axe-core check on main dashboard', async ({ page }) => {
+    await signInFromLanding(page);
     await page.goto('http://localhost:5173/dashboard');
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa'])
