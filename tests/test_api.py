@@ -5,6 +5,9 @@ def test_health():
     with TestClient(app) as client:
         response = client.get("/health")
         assert response.status_code == 200
+        assert response.headers.get("cache-control") == "no-store"
+        assert response.headers.get("x-frame-options") == "DENY"
+        assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         data = response.json()
         assert data["status"] == "ok"
         assert data["model_loaded"] is True
@@ -17,6 +20,9 @@ def test_search_real_query():
             json={"profile": "farmer, 45, Maharashtra, low income"}
         )
         assert response.status_code == 200
+        assert response.headers.get("cache-control") == "no-store"
+        assert response.headers.get("x-frame-options") == "DENY"
+        assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         data = response.json()
         assert data["query"] == "farmer, 45, Maharashtra, low income"
         matches = data["matches"]
