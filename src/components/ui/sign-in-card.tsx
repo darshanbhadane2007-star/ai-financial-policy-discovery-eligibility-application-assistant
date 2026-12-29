@@ -1,9 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import { Mail, Lock, Eye, EyeClosed, ArrowRight, X } from 'lucide-react';
 import { Link, useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
+import { GOOGLE_CLIENT_ID } from '../../lib/supabase';
 import { cx } from './index';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (cfg: {
+            client_id: string;
+            callback: (res: { credential?: string }) => void;
+          }) => void;
+          renderButton: (el: HTMLElement, opts: Record<string, string | number>) => void;
+        };
+      };
+    };
+  }
+}
 
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   return (
@@ -23,7 +40,9 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
 
 export function SignInCard() {
   const navigate = useNavigate();
-  const { user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle } = useAuth();
+  const { user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signInWithGoogleCredential } = useAuth();
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+  const [gisReady, setGisReady] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,6 +130,70 @@ export function SignInCard() {
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Load Google Identity Services only when the sign-in modal opens
+  useEffect(() => {
+    if (!isModalOpen || !GOOGLE_CLIENT_ID) return;
+    let cancelled = false;
+
+    const initGis = () => {
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          if (!response.credential) {
+            setAuthError('Google sign-in returned no credential.');
+            return;
+          }
+          setIsLoading(true);
+          setAuthError(null);
+          const { error } = await signInWithGoogleCredential(response.credential);
+          if (error) {
+            setAuthError(error.message);
+            setIsLoading(false);
+          } else {
+            navigate('/dashboard', { replace: true });
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        width: 320,
+      });
+      setGisReady(true);
+    };
+
+    if (window.google?.accounts?.id) {
+      initGis();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      existing.addEventListener('load', initGis);
+      return () => {
+        cancelled = true;
+        existing.removeEventListener('load', initGis);
+      };
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = initGis;
+    script.onerror = () => setGisReady(false);
+    document.head.appendChild(script);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isModalOpen, signInWithGoogleCredential, navigate]);
   const images = [
     '/hero/hero-farmer.jpg',
     '/hero/hero-student.jpg',
@@ -525,7 +608,9 @@ export function SignInCard() {
                   <div className="flex-grow border-t border-white/5" />
                 </div>
 
-                {/* Google */}
+                {/* Google Identity Services button (official) + fallback */}
+                <div ref={googleBtnRef} className={cx('flex w-full justify-center', !gisReady && 'hidden')} />
+                {!gisReady && (
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
@@ -553,6 +638,7 @@ export function SignInCard() {
                     />
                   </div>
                 </motion.button>
+                )}
 
                 {/* Sign up toggle */}
                 <motion.p
