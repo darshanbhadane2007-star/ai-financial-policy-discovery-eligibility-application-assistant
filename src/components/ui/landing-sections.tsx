@@ -104,7 +104,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
   return (
     <div className="bg-white text-black">
       {/* Verified metrics strip */}
-      <section id="stats" aria-label="Platform highlights" className="border-y border-[#059669] bg-[#f7f7f7]">
+      <section id="stats" aria-label="Platform highlights" className="border-b border-[#059669] bg-[#f7f7f7]">
         <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y divide-[#059669]/25 sm:grid-cols-4 sm:divide-y-0">
           {STATS.map((item) => (
             <div key={item.label} className="px-5 py-7 text-center sm:py-8">
@@ -114,6 +114,41 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
               <p className="mt-1.5 text-xs font-medium text-[#595959] sm:text-sm">{item.label}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Editorial focus gallery */}
+      <section aria-label="Key citizen domains" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
+        <div className="grid gap-6 md:grid-cols-2">
+          <figure className="border border-[#059669] bg-[#f7f7f7]">
+            <img
+              src="/hero/editorial-agriculture.jpg"
+              alt="Aerial sunrise view over lush emerald Indian farmland and irrigation stream"
+              className="aspect-[16/9] w-full object-cover"
+            />
+            <figcaption className="flex items-start justify-between gap-4 border-t border-[#059669]/40 p-5">
+              <div>
+                <p className="font-display text-base font-semibold text-black">Agriculture &amp; Rural Welfare</p>
+                <p className="mt-1 text-sm text-[#595959]">Income support, crop insurance, irrigation, and rural credit programs.</p>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">663 schemes</span>
+            </figcaption>
+          </figure>
+
+          <figure className="border border-[#059669] bg-[#f7f7f7]">
+            <img
+              src="/hero/editorial-library.jpg"
+              alt="Sunlit modern Indian civic library reading hall with teak tables and courtyard trees"
+              className="aspect-[16/9] w-full object-cover"
+            />
+            <figcaption className="flex items-start justify-between gap-4 border-t border-[#059669]/40 p-5">
+              <div>
+                <p className="font-display text-base font-semibold text-black">Education &amp; Learning</p>
+                <p className="mt-1 text-sm text-[#595959]">Scholarships, fellowships, tuition waivers, and academic assistance.</p>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">724 schemes</span>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
