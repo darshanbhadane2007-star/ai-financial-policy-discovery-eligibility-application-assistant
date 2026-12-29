@@ -426,7 +426,7 @@ export async function processWebhook(
   // Verify signature using YouPI or fallback
   const isYoupiValid = verifyYoupiWebhookSignature(rawBody, signature);
   let isRzpValid = false;
-  if (!isYoupiValid) {
+  if (!isYoupiValid && RAZORPAY_WEBHOOK_SECRET) {
     const expectedSig = crypto
       .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
       .update(bodyString)
