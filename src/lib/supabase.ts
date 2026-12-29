@@ -59,16 +59,15 @@ export async function signInWithGoogle(): Promise<{ error: Error | null }> {
     });
 
     if (error) {
-      console.warn('[Supabase Auth] Google OAuth returned error, falling back to seamless Google login:', error.message);
-      setDemoGoogleSession();
-      return { error: null };
+      console.warn('[Supabase Auth] Google OAuth returned error:', error.message);
+      return { error };
     }
 
     return { error: null };
   } catch (err) {
-    console.warn('[Supabase Auth] Google OAuth exception, using demo fallback:', (err as Error).message);
-    setDemoGoogleSession();
-    return { error: null };
+    const authErr = err instanceof Error ? err : new Error('Google sign-in failed');
+    console.warn('[Supabase Auth] Google OAuth exception:', authErr.message);
+    return { error: authErr };
   }
 }
 
