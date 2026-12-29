@@ -26,9 +26,25 @@ test.describe('SchemeGuide End-to-End & Multi-Viewport Suite', () => {
     await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#how-it-works')).toBeVisible();
+    await expect(page.locator('#categories')).toBeVisible();
+    await expect(page.locator('#faq')).toBeVisible();
 
     await page.goto('http://localhost:5173/dashboard', { waitUntil: 'networkidle' });
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  });
+
+  test('Landing page has no horizontal overflow at 360px and passes axe', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
+
+    const a11y = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa'])
+      .disableRules(['color-contrast'])
+      .analyze();
+    expect(a11y.violations).toEqual([]);
   });
 
   test('App home & dashboard loads with zero console errors and captures viewports', async ({ page }) => {
