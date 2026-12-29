@@ -115,7 +115,8 @@ paymentRouter.get('/payments/history', requireAuth, async (req: Request, res: Re
     const history = await getUserPaymentHistory(userId);
     res.json(history);
   } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
+    console.error('Failed to load payment history:', err);
+    res.status(500).json({ error: 'Failed to load payment history' });
   }
 });
 
