@@ -20,17 +20,17 @@ export const paymentRouter = Router();
 paymentRouter.post('/applications', requireAuth, async (req: Request, res: Response) => {
   try {
     const { schemeId, caseId, serviceRequired } = req.body || {};
-    if (!schemeId) {
-      res.status(400).json({ error: 'schemeId is required' });
+    if (!schemeId || typeof schemeId !== 'string' || schemeId.trim().length > 120) {
+      res.status(400).json({ error: 'Valid schemeId string is required' });
       return;
     }
 
     const userId = req.user!.id;
     const result = await createCustomerApplication({
       userId,
-      schemeId,
-      caseId,
-      serviceRequired,
+      schemeId: schemeId.trim(),
+      caseId: typeof caseId === 'string' ? caseId.trim() : undefined,
+      serviceRequired: typeof serviceRequired === 'string' ? serviceRequired.trim().slice(0, 200) : '',
     });
 
     res.status(201).json(result);
@@ -89,16 +89,20 @@ paymentRouter.post('/payments/create-order', requireAuth, async (req: Request, r
 paymentRouter.post('/payments/verify', requireAuth, async (req: Request, res: Response) => {
   try {
     const { orderId, paymentId, signature } = req.body || {};
-    if (!orderId || !paymentId || !signature) {
-      res.status(400).json({ error: 'orderId, paymentId, and signature are required' });
+    if (
+      typeof orderId !== 'string' || !orderId.trim() ||
+      typeof paymentId !== 'string' || !paymentId.trim() ||
+      typeof signature !== 'string' || !signature.trim()
+    ) {
+      res.status(400).json({ error: 'orderId, paymentId, and signature strings are required' });
       return;
     }
 
     const userId = req.user!.id;
     const receipt = await verifyPaymentSignature({
-      orderId,
-      paymentId,
-      signature,
+      orderId: orderId.trim(),
+      paymentId: paymentId.trim(),
+      signature: signature.trim(),
       userId,
     });
 
