@@ -1,22 +1,22 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, doublePrecision, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, boolean, timestamp, pgEnum, doublePrecision, jsonb } from 'drizzle-orm/pg-core';
 
-// Enums
-export const decisionEnum = pgEnum('decision', ['ELIGIBLE', 'NOT_ELIGIBLE', 'NEEDS_REVIEW']);
+// Enums (names match SQL migration 202401010001_init.sql)
+export const decisionEnum = pgEnum('decision_enum', ['ELIGIBLE', 'NOT_ELIGIBLE', 'NEEDS_REVIEW']);
 export const ruleResultStatusEnum = pgEnum(
-  'rule_result_status',
+  'rule_result_status_enum',
   ['PASS', 'FAIL', 'REVIEW', 'NOT_APPLICABLE']
 );
-export const jobStatusEnum = pgEnum('job_status', ['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED']);
+export const jobStatusEnum = pgEnum('job_status_enum', ['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED']);
 export const docReadinessEnum = pgEnum(
-  'doc_readiness',
+  'doc_readiness_enum',
   ['PRESENT', 'MISSING', 'CONFLICTING', 'LOW_CONFIDENCE', 'NOT_REQUIRED']
 );
 export const benefitStatusEnum = pgEnum(
-  'benefit_status',
+  'benefit_status_enum',
   ['AVAILABLE', 'ESTIMATE_UNAVAILABLE', 'REVIEW']
 );
 export const reviewReasonCodeEnum = pgEnum(
-  'review_reason_code',
+  'review_reason_code_enum',
   [
     'MISSING_FACT',
     'CONFLICTING_FACT',
@@ -26,7 +26,7 @@ export const reviewReasonCodeEnum = pgEnum(
     'UNSUPPORTED_CASE'
   ]
 );
-export const reviewStatusEnum = pgEnum('review_status', ['OPEN', 'IN_PROGRESS', 'RESOLVED']);
+export const reviewStatusEnum = pgEnum('review_status_enum', ['OPEN', 'IN_PROGRESS', 'RESOLVED']);
 
 // Schemes
 export const schemes = pgTable('schemes', {
@@ -40,7 +40,7 @@ export const schemes = pgTable('schemes', {
   officialSource: text('official_source').notNull(),
   lastVerified: text('last_verified').notNull(),
   overview: text('overview'),
-  whoCanApply: text('who_can_app').array(),
+  whoCanApply: text('who_can_apply').array(),
   eligibilityConditions: text('eligibility_conditions').array(),
   benefitSummary: text('benefit_summary'),
 });
@@ -138,7 +138,7 @@ export const reviewCases = pgTable('review_cases', {
   conflictingEvidence: jsonb('conflicting_evidence'),
   documentsInvolved: text('documents_involved').array(),
   status: reviewStatusEnum('status').notNull().default('OPEN'),
-  history: jsonb('history').notNull().default([$json`[]`]),
+  history: jsonb('history').notNull().default([]),
 });
 
 // ---------------------------------------------------------------------------
@@ -207,5 +207,3 @@ export const paymentWebhookEvents = pgTable('payment_webhook_events', {
   receivedAt: timestamp('received_at').notNull().defaultNow(),
   processedAt: timestamp('processed_at'),
 });
-
-// Currency helper (inline function, not a column)
