@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
-import { Mail, Lock, Eye, EyeClosed, ArrowRight, X } from 'lucide-react';
+import { Mail, Lock, Eye, EyeClosed, ArrowRight, ChevronDown, X } from 'lucide-react';
 import { Link, useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import { GOOGLE_CLIENT_ID } from '../../lib/supabase';
+import { LandingSections } from './landing-sections';
 import { cx } from './index';
 
 declare global {
@@ -202,77 +203,124 @@ export function SignInCard() {
     return () => clearInterval(timer);
   }, [images.length]);
 
+  const handlePrimaryAction = () => {
+    if (user && !loading) {
+      navigate('/dashboard');
+    } else {
+      setIsModalOpen(true);
+    }
+  };
+
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-black">
-      {/* Full Screen Image Carousel */}
-      <div className="absolute inset-0 z-0">
-        <AnimatePresence mode="popLayout">
-          <motion.img
-            key={currentImageIndex}
-            src={images[currentImageIndex]}
-            initial={{ opacity: 0, scale: 1.05 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.5, ease: 'easeInOut' }}
-            className="absolute inset-0 h-full w-full object-cover"
-            alt="Background"
-          />
-        </AnimatePresence>
-        {/* Subtle overlay for text readability only */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/40" />
-      </div>
-        
-      {/* Top Navbar */}
-      <div className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between p-6 lg:px-10">
-        <Link to="/" className="flex items-center gap-3">
-          <img src="/logo.svg" alt="SchemeGuide Logo" className="h-10 w-10 rounded-xl object-contain shadow-lg" />
-          <h2 className="text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</h2>
-        </Link>
-        <div className="flex items-center gap-4">
-          {user && !loading ? (
-            <>
-              <button onClick={() => navigate('/dashboard')} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
-                Dashboard
-              </button>
-              <button onClick={() => signOut()} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
-                Sign in
-              </button>
-              <button onClick={() => setIsModalOpen(true)} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
-                Sign up
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Titles over the image */}
-      <div className="absolute bottom-1/4 left-0 right-0 z-10 px-6 text-center lg:bottom-1/3">
-        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">SchemeGuide</h1>
-        <p className="mx-auto mt-4 max-w-lg text-base font-medium text-emerald-50 drop-shadow-md sm:text-lg">
-          Financial Policy Discovery &amp; Application Assistant
-        </p>
-
-        {/* Carousel indicators */}
-        <div className="mt-6 flex items-center justify-center gap-2">
-          {images.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => setCurrentImageIndex(idx)}
-              aria-label={`Switch to slide ${idx + 1}`}
-              className={cx(
-                'h-2 rounded-full transition-all duration-300',
-                currentImageIndex === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-white/40 hover:bg-white/70'
-              )}
+    <div className="min-h-screen w-full overflow-x-hidden bg-white text-black">
+      {/* Full-viewport Hero Section */}
+      <section className="relative flex h-screen min-h-[600px] w-full flex-col justify-between overflow-hidden bg-black">
+        {/* Full Screen Image Carousel */}
+        <div className="absolute inset-0 z-0">
+          <AnimatePresence mode="popLayout">
+            <motion.img
+              key={currentImageIndex}
+              src={images[currentImageIndex]}
+              initial={{ opacity: 0, scale: 1.05 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.5, ease: 'easeInOut' }}
+              className="absolute inset-0 h-full w-full object-cover"
+              alt="Indian citizens discovering government welfare schemes"
             />
-          ))}
+          </AnimatePresence>
+          {/* Scrim for WCAG-compliant readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/60" />
         </div>
-      </div>
+
+        {/* Top Navbar */}
+        <header className="relative z-20 flex items-center justify-between p-6 lg:px-10">
+          <Link to="/" className="flex items-center gap-3">
+            <img src="/logo.svg" alt="SchemeGuide Logo" className="h-10 w-10 rounded-xl object-contain shadow-lg" />
+            <span className="text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</span>
+          </Link>
+
+          <nav aria-label="Primary landing navigation" className="hidden items-center gap-6 text-sm font-medium text-white/90 md:flex">
+            <a href="#how-it-works" className="transition hover:text-emerald-300">How it works</a>
+            <a href="#categories" className="transition hover:text-emerald-300">Categories</a>
+            <a href="#trust" className="transition hover:text-emerald-300">Transparency</a>
+            <a href="#faq" className="transition hover:text-emerald-300">FAQ</a>
+          </nav>
+
+          <div className="flex items-center gap-4">
+            {user && !loading ? (
+              <>
+                <button onClick={() => navigate('/dashboard')} className="rounded-full bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500">
+                  Dashboard
+                </button>
+                <button onClick={() => signOut()} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+                  Sign in
+                </button>
+                <button onClick={() => setIsModalOpen(true)} className="rounded-full bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500">
+                  Sign up
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+
+        {/* Center Hero Copy */}
+        <div className="relative z-10 mx-auto max-w-3xl px-6 pb-10 text-center">
+          <p className="inline-block border border-emerald-400/60 bg-black/45 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-emerald-200 backdrop-blur-sm">
+            4,695 Indian government schemes indexed
+          </p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">
+            SchemeGuide
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-base font-medium text-emerald-50 drop-shadow-md sm:text-lg">
+            Discover eligible government schemes, verify rule-based criteria, and follow step-by-step official application checklists.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handlePrimaryAction}
+              className="inline-flex items-center gap-2 bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500"
+            >
+              {user && !loading ? 'Go to dashboard' : 'Get started — Sign in'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <a
+              href="#how-it-works"
+              className="inline-flex items-center gap-2 border border-white/70 bg-black/40 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-black/60"
+            >
+              Explore details
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+
+          {/* Carousel indicators */}
+          <div className="mt-8 flex items-center justify-center gap-2">
+            {images.map((_, idx) => (
+              <button
+                key={idx}
+                onClick={() => setCurrentImageIndex(idx)}
+                aria-label={`Switch to slide ${idx + 1}`}
+                className={cx(
+                  'h-2 rounded-full transition-all duration-300',
+                  currentImageIndex === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-white/50 hover:bg-white/80'
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Vertical scrollable details */}
+      <main>
+        <LandingSections isSignedIn={Boolean(user && !loading)} onPrimaryAction={handlePrimaryAction} />
+      </main>
 
       {/* Auth Modal Overlay */}
       <AnimatePresence>
@@ -281,11 +329,12 @@ export function SignInCard() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-6 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-6 backdrop-blur-md"
           >
             <button
               onClick={() => setIsModalOpen(false)}
-              className="absolute right-6 top-6 z-50 rounded-full bg-white/10 p-2 text-white/60 transition hover:bg-white/20 hover:text-white"
+              aria-label="Close sign in dialog"
+              className="absolute right-6 top-6 z-50 rounded-full bg-white/10 p-2 text-white/70 transition hover:bg-white/20 hover:text-white"
             >
               <X size={20} />
             </button>
@@ -404,14 +453,14 @@ export function SignInCard() {
                   <img src="/logo.svg" alt="SchemeGuide Logo" className="h-full w-full object-contain p-1" />
                 </motion.div>
 
-                <motion.h1
+                <motion.h2
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2 }}
                   className="bg-gradient-to-b from-white to-white/80 bg-clip-text text-xl font-bold text-transparent"
                 >
                   Welcome Back
-                </motion.h1>
+                </motion.h2>
 
                 <motion.p
                   initial={{ opacity: 0 }}
