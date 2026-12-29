@@ -40,7 +40,7 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
 
 export function SignInCard() {
   const navigate = useNavigate();
-  const { user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signInWithGoogleCredential } = useAuth();
+  const { user, loading, signInWithEmail, signUpWithEmail, signInWithGoogle, signInWithGoogleCredential, signOut } = useAuth();
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const [gisReady, setGisReady] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -51,13 +51,6 @@ export function SignInCard() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [focusedInput, setFocusedInput] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
-
-  // If user is already authenticated or returning from OAuth redirect, forward to dashboard
-  useEffect(() => {
-    if (user && !loading) {
-      navigate('/dashboard', { replace: true });
-    }
-  }, [user, loading, navigate]);
 
   // Capture any OAuth error hash from URL redirect
   useEffect(() => {
@@ -236,12 +229,25 @@ export function SignInCard() {
           <h2 className="text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</h2>
         </Link>
         <div className="flex items-center gap-4">
-          <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
-            Sign in
-          </button>
-          <button onClick={() => setIsModalOpen(true)} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
-            Sign up
-          </button>
+          {user && !loading ? (
+            <>
+              <button onClick={() => navigate('/dashboard')} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
+                Dashboard
+              </button>
+              <button onClick={() => signOut()} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+                Sign in
+              </button>
+              <button onClick={() => setIsModalOpen(true)} className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-400">
+                Sign up
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -541,9 +547,13 @@ export function SignInCard() {
                     </label>
                   </div>
 
-                  <Link to="/dashboard" className="text-xs text-white/60 transition-colors duration-200 hover:text-white">
+                  <button
+                    type="button"
+                    onClick={() => setAuthError('Password reset requires Supabase email auth configuration.')}
+                    className="text-xs text-white/60 transition-colors duration-200 hover:text-white"
+                  >
                     Forgot password?
-                  </Link>
+                  </button>
                 </div>
 
                 {/* Auth Error Banner */}
