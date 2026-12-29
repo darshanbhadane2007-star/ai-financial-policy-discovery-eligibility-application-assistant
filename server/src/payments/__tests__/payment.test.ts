@@ -128,4 +128,39 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
       .set('Authorization', 'Bearer admin-user-id');
     assert.strictEqual(resRandom.status, 401);
   });
+
+  it('rejects webhook capture when amount does not match order total', async () => {
+    const userId = 'user_amount_check';
+    const { quote } = await createCustomerApplication({
+      userId,
+      schemeId: 'scheme-pm-kisan',
+      serviceRequired: 'Verification',
+    });
+    await approveServiceQuote(quote.id, userId);
+    const order = await createRazorpayOrder(quote.id, userId);
+
+    const tamperedPayload = JSON.stringify({
+      id: `evt_tampered_${Date.now()}`,
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_tampered_1',
+            order_id: order.orderId,
+            amount: 100,
+            currency: 'INR',
+          },
+        },
+      },
+    });
+    const sig = crypto
+      .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
+      .update(tamperedPayload)
+      .digest('hex');
+
+    await assert.rejects(
+      () => processWebhook(tamperedPayload, sig),
+      /amount mismatch/
+    );
+  });
 });
