@@ -1,6 +1,12 @@
-import random, json
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
+
+def _as_list(val: Any) -> List[str]:
+    if not val:
+        return []
+    if isinstance(val, str):
+        return [val]
+    return [str(x) for x in val if x is not None and str(x).strip()]
 
 class UserProfile(BaseModel):
     age: Optional[int] = Field(None, ge=0, le=120)
@@ -54,7 +60,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
                 reasons.append(f"Income ₹{profile.annual_income:,} is within ceiling of ₹{max_inc:,}")
 
     # 3. State
-    req_states = crit.get("states")
+    req_states = _as_list(crit.get("states"))
     if req_states:
         if not profile.state:
             missing_info.append("state")
@@ -80,7 +86,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
                 reasons.append(f"Gender matches {req_gender}")
 
     # 5. Category (caste/social group)
-    req_cats = crit.get("category")
+    req_cats = _as_list(crit.get("category"))
     if req_cats:
         if not profile.category:
             missing_info.append("category")
