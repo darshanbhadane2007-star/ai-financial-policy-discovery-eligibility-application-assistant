@@ -1,5 +1,6 @@
 import 'dotenv/config';
 
+import crypto from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import { pool, closePool } from './db';
@@ -10,13 +11,37 @@ import { paymentRouter, handleWebhookRoute } from './payments/payment.routes';
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  const incoming = String(req.headers['x-request-id'] || '').trim();
+  res.set('X-Request-Id', incoming && incoming.length <= 64 ? incoming : crypto.randomUUID());
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
+
+// Lightweight sliding-window rate limiter (per IP + route bucket)
+const rateBuckets = new Map<string, number[]>();
+function rateLimit(bucket: string, maxReq: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const now = Date.now();
+    const key = `${bucket}:${req.ip || 'unknown'}`;
+    const hits = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+    if (hits.length >= maxReq) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    hits.push(now);
+    rateBuckets.set(key, hits);
+    if (rateBuckets.size > 10_000) {
+      for (const [k, v] of rateBuckets) {
+        if (v.length === 0 || now - v[v.length - 1] >= windowMs) rateBuckets.delete(k);
+      }
+    }
+    next();
+  };
+}
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || process.env.FRONTEND_URL || '')
   .split(',')
@@ -29,9 +54,15 @@ app.use(
 );
 
 // Webhook route MUST receive raw body for HMAC cryptographic verification
-app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json' }), handleWebhookRoute);
+app.post(
+  '/api/v1/payments/webhook',
+  rateLimit('webhook', 120, 60_000),
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  handleWebhookRoute
+);
 
-app.use(express.json());
+app.use(express.json({ limit: '256kb' }));
+app.use('/api/v1/payments', rateLimit('payments', 60, 60_000));
 app.use('/api/v1', paymentRouter);
 
 // ---------------------------------------------------------------------------
@@ -104,7 +135,7 @@ app.get('/api/v1/reviews', async (_req, res) => {
 // ---------------------------------------------------------------------------
 
 // POST /api/v1/jobs — makeJob
-app.post('/api/v1/jobs', async (req, res) => {
+app.post('/api/v1/jobs', rateLimit('jobs', 30, 60_000), async (req, res) => {
   try {
     const { caseId } = req.body || {};
     const result = makeJob(caseId || 'case-2025-0417');
@@ -115,7 +146,7 @@ app.post('/api/v1/jobs', async (req, res) => {
 });
 
 // POST /api/v1/jobs/:jobId/tick — tickJob
-app.post('/api/v1/jobs/:jobId/tick', async (req, res) => {
+app.post('/api/v1/jobs/:jobId/tick', rateLimit('jobs', 60, 60_000), async (req, res) => {
   try {
     const { job } = req.body || {};
     if (!job) return res.status(400).json({ error: 'Job payload required' });
@@ -175,10 +206,10 @@ if (process.env.NODE_ENV !== 'test') {
   start();
 }
 
-// Graceful shutdown on SIGTERM — closes both HTTP and DB pools.
+// Graceful shutdown on SIGTERM — drain HTTP requests before closing DB pool.
 process.on('SIGTERM', async () => {
   console.log('🛑 SIGTERM received. Shutting down...');
+  await new Promise<void>((resolve) => server?.close(() => resolve()) ?? resolve());
   await closePool();
-  await new Promise<void>((resolve) => server?.close(() => resolve()));
   process.exit(0);
 });
