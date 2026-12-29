@@ -48,6 +48,10 @@ export async function createYoupiPaymentSession(params: {
   const amountRupees = (params.amountPaise / 100).toFixed(2);
   const upiUri = `upi://pay?pa=${encodeURIComponent(YOUPI_PAYEE_VPA)}&pn=${encodeURIComponent(YOUPI_PAYEE_NAME)}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent(`SchemeGuide Order ${params.orderId}`)}`;
 
+  if (process.env.NODE_ENV === 'production' && !YOUPI_MERCHANT_KEY) {
+    throw new Error('Payment gateway merchant key is not configured');
+  }
+
   try {
     const res = await fetch(`${YOUPI_API_URL}/api/v1/payments`, {
       method: 'POST',
@@ -85,13 +89,20 @@ export async function createYoupiPaymentSession(params: {
       };
     }
 
-    console.warn(`[YouPI Gateway] API returned HTTP ${res.status}: ${await res.text().catch(() => '')}`);
+    const errText = await res.text().catch(() => '');
+    console.warn(`[YouPI Gateway] API returned HTTP ${res.status}: ${errText}`);
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(`Payment gateway error (HTTP ${res.status})`);
+    }
   } catch (err) {
-    console.warn('[YouPI Gateway] Connection failed; using standalone local session:', (err as Error).message);
+    console.warn('[YouPI Gateway] Connection failed:', (err as Error).message);
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Payment gateway is temporarily unavailable');
+    }
   }
 
-  // Resilient fallback for local test/offline mode
-  const fallbackPaymentId = `youpi_test_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  // Sandbox/local-only fallback — never reached in production
+  const fallbackPaymentId = `youpi_test_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
   return {
     paymentId: fallbackPaymentId,
     orderId: params.orderId,
