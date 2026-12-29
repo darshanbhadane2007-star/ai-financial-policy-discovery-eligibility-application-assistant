@@ -35,7 +35,8 @@ paymentRouter.post('/applications', requireAuth, async (req: Request, res: Respo
 
     res.status(201).json(result);
   } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
+    console.error('Failed to create application:', err);
+    res.status(500).json({ error: 'Failed to create application' });
   }
 });
 
