@@ -5,7 +5,7 @@
 -- ============================================================
 
 -- Extensions
-CREATE EXTENSION IF NOT EXISTS "pg_crypto";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Enums
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS facts (
   value TEXT NOT NULL,
   unit TEXT,
   confidence DOUBLE PRECISION NOT NULL,
-  group TEXT NOT NULL,
+  "group" TEXT NOT NULL,
   editable BOOLEAN NOT NULL DEFAULT true
 );
 
@@ -146,9 +146,10 @@ CREATE INDEX IF NOT EXISTS idx_rule_results_eval ON rule_results(evaluation_id);
 CREATE INDEX IF NOT EXISTS idx_review_cases_eval ON review_cases(evaluation_id);
 CREATE INDEX IF NOT EXISTS idx_review_cases_status ON review_cases(status);
 
--- Grant public access to search schema (adjust for production security)
+-- Grant least-privilege public read access to public scheme catalog only.
+-- Applicant PII, facts, documents, and evaluations are restricted via RLS (see 202612290001_integrity_and_rls.sql).
 GRANT USAGE ON SCHEMA public TO public;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO public;
+GRANT SELECT ON TABLE schemes, required_documents TO public;
 GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
 
 -- ============================================================
@@ -177,7 +178,7 @@ INSERT INTO documents (document_id, case_id, file_name, mime_type, size_label, p
 ('doc-edu', 'case-2025-0417', 'school_certificate.jpg', 'image/jpeg', '820 KB', 1, 'Education certificate', 'READY');
 
 -- Insert demo facts
-INSERT INTO facts (fact_id, case_id, field, label, value, unit, confidence, group, editable) VALUES
+INSERT INTO facts (fact_id, case_id, field, label, value, unit, confidence, "group", editable) VALUES
 ('f-name', 'case-2025-0417', 'applicant.name', 'Name', 'Ananya Rao', NULL, 0.98, 'identity', true),
 ('f-age', 'case-2025-0417', 'applicant.age', 'Age', '24', 'years', 0.96, 'identity', true),
 ('f-state', 'case-2025-0417', 'applicant.state', 'State', 'Karnataka', NULL, 0.93, 'identity', true),
@@ -243,8 +244,8 @@ INSERT INTO required_documents (id, scheme_id, name, mandatory, readiness, sourc
 
 -- Insert demo review cases
 INSERT INTO review_cases (review_id, evaluation_id, scheme_name, reason_code, title, explanation, affected_rule, documents_involved, status, history) VALUES
-('rev-001', 'ev-standup', 'Stand-Up India', 'MISSING_FACT', 'Category cannot be verified', 'Manual review required. Stand-Up India requires the applicant to belong to SC/ST or be a woman entrepreneur. No caste/category certificate was found, so the system does not infer the category and does not produce a yes/no result.', 'Category requirement (category IN [SC, ST, WOMAN])', ARRAY['Category / caste certificate (missing)'], 'OPEN', ARRAY['{at: "2025-09-24T16:05:00Z", actor: "System", action: "Routed to review — MISSING_FACT"}']),
-('rev-002', 'ev-pmegp', "Prime Minister's Employment Generation Programme", 'LOW_CONFIDENCE', 'Category field extracted with low confidence', 'Manual review recommended. The applicant category was extracted at 55% confidence and is not backed by a document. It does not affect the current PMEGP decision, but confirming it would allow a higher subsidy rate to be considered.', 'Subsidy-rate condition (informational)', ARRAY['Aadhaar card', 'Category / caste certificate (not provided)'], 'IN_PROGRESS', ARRAY['{at: "2025-09-24T16:06:00Z", actor: "System", action: "Flagged — LOW_CONFIDENCE (0.55)"}', '{at: "2025-09-24T17:20:00Z", actor: "Reviewer", action: "Requested category certificate from applicant"}']);
+('rev-001', 'ev-standup', 'Stand-Up India', 'MISSING_FACT', 'Category cannot be verified', 'Manual review required. Stand-Up India requires the applicant to belong to SC/ST or be a woman entrepreneur. No caste/category certificate was found, so the system does not infer the category and does not produce a yes/no result.', 'Category requirement (category IN [SC, ST, WOMAN])', ARRAY['Category / caste certificate (missing)'], 'OPEN', '[{"at": "2025-09-24T16:05:00Z", "actor": "System", "action": "Routed to review — MISSING_FACT"}]'::jsonb),
+('rev-002', 'ev-pmegp', "Prime Minister's Employment Generation Programme", 'LOW_CONFIDENCE', 'Category field extracted with low confidence', 'Manual review recommended. The applicant category was extracted at 55% confidence and is not backed by a document. It does not affect the current PMEGP decision, but confirming it would allow a higher subsidy rate to be considered.', 'Subsidy-rate condition (informational)', ARRAY['Aadhaar card', 'Category / caste certificate (not provided)'], 'IN_PROGRESS', '[{"at": "2025-09-24T16:06:00Z", "actor": "System", "action": "Flagged — LOW_CONFIDENCE (0.55)"}, {"at": "2025-09-24T17:20:00Z", "actor": "Reviewer", "action": "Requested category certificate from applicant"}]'::jsonb);
 
 -- Create default user role guidance
 COMMENT ON SCHEMA public IS 'SchemeGuide database — see README for setup instructions';
