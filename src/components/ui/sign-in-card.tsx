@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
-import { Mail, Lock, Eye, EyeClosed, ArrowRight, ChevronDown, X } from 'lucide-react';
+import { Mail, Lock, Eye, EyeClosed, ArrowRight, CheckCircle2, Clock, ChevronDown, X } from 'lucide-react';
 import { Link, useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import { GOOGLE_CLIENT_ID } from '../../lib/supabase';
@@ -122,7 +122,6 @@ export function SignInCard() {
     }
   };
 
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Load Google Identity Services only when the sign-in modal opens
@@ -188,20 +187,6 @@ export function SignInCard() {
       cancelled = true;
     };
   }, [isModalOpen, signInWithGoogleCredential, navigate]);
-  const images = [
-    '/hero/hero-farmer.jpg',
-    '/hero/hero-student.jpg',
-    '/hero/hero-family.jpg',
-    '/hero/hero-entrepreneur.jpg',
-    '/hero/hero-artisan.jpg',
-  ];
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % images.length);
-    }, 3500);
-    return () => clearInterval(timer);
-  }, [images.length]);
 
   const handlePrimaryAction = () => {
     if (user && !loading) {
@@ -213,106 +198,151 @@ export function SignInCard() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white text-black">
-      {/* Full-viewport Hero Section */}
-      <section className="relative flex h-screen min-h-[600px] w-full flex-col justify-between overflow-hidden bg-black">
-        {/* Full Screen Image Carousel */}
-        <div className="absolute inset-0 z-0">
-          <AnimatePresence mode="popLayout">
-            <motion.img
-              key={currentImageIndex}
-              src={images[currentImageIndex]}
-              initial={{ opacity: 0, scale: 1.05 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1.5, ease: 'easeInOut' }}
-              className="absolute inset-0 h-full w-full object-cover"
-              alt="Indian citizens discovering government welfare schemes"
-            />
-          </AnimatePresence>
-          {/* Scrim for WCAG-compliant readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/60" />
-        </div>
-
-        {/* Top Navbar */}
-        <header className="relative z-20 flex items-center justify-between p-6 lg:px-10">
-          <Link to="/" className="flex items-center gap-3">
-            <img src="/logo.svg" alt="SchemeGuide Logo" className="h-10 w-10 rounded-xl object-contain shadow-lg" />
-            <span className="text-xl font-bold tracking-tight text-white drop-shadow-md">SchemeGuide</span>
+      {/* Sticky Civic Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-[#059669]/25 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5">
+            <img src="/logo.svg" alt="SchemeGuide Logo" className="h-9 w-9 object-contain" />
+            <span className="font-display text-lg font-bold tracking-tight text-black">SchemeGuide</span>
           </Link>
 
-          <nav aria-label="Primary landing navigation" className="hidden items-center gap-6 text-sm font-medium text-white/90 md:flex">
-            <a href="#how-it-works" className="transition hover:text-emerald-300">How it works</a>
-            <a href="#categories" className="transition hover:text-emerald-300">Categories</a>
-            <a href="#trust" className="transition hover:text-emerald-300">Transparency</a>
-            <a href="#faq" className="transition hover:text-emerald-300">FAQ</a>
+          <nav aria-label="Primary landing navigation" className="hidden items-center gap-7 text-sm font-medium text-[#1f2937] md:flex">
+            <a href="#how-it-works" className="transition hover:text-[#047857]">How it works</a>
+            <a href="#categories" className="transition hover:text-[#047857]">Categories</a>
+            <a href="#trust" className="transition hover:text-[#047857]">Transparency</a>
+            <a href="#faq" className="transition hover:text-[#047857]">FAQ</a>
           </nav>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {user && !loading ? (
               <>
-                <button onClick={() => navigate('/dashboard')} className="rounded-full bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500">
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="bg-[#047857] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#065f46]"
+                >
                   Dashboard
                 </button>
-                <button onClick={() => signOut()} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+                <button
+                  type="button"
+                  onClick={() => signOut()}
+                  className="px-2 py-2 text-sm font-semibold text-[#1f2937] transition hover:text-[#047857]"
+                >
                   Sign out
                 </button>
               </>
             ) : (
               <>
-                <button onClick={() => setIsModalOpen(true)} className="text-sm font-semibold text-white drop-shadow-md transition hover:text-emerald-300">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="px-3 py-2 text-sm font-semibold text-[#1f2937] transition hover:text-[#047857]"
+                >
                   Sign in
                 </button>
-                <button onClick={() => setIsModalOpen(true)} className="rounded-full bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(true)}
+                  className="bg-[#047857] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#065f46]"
+                >
                   Sign up
                 </button>
               </>
             )}
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Center Hero Copy */}
-        <div className="relative z-10 mx-auto max-w-3xl px-6 pb-10 text-center">
-          <p className="inline-block border border-emerald-400/60 bg-black/45 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-emerald-200 backdrop-blur-sm">
-            4,695 Indian government schemes indexed
-          </p>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white drop-shadow-lg sm:text-5xl xl:text-6xl">
-            SchemeGuide
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base font-medium text-emerald-50 drop-shadow-md sm:text-lg">
-            Discover eligible government schemes, verify rule-based criteria, and follow step-by-step official application checklists.
-          </p>
+      {/* Editorial Split-Column Hero */}
+      <section className="relative border-b border-[#059669] bg-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.35]"
+          style={{
+            backgroundImage: 'radial-gradient(#059669 0.75px, transparent 0.75px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-14 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-20">
+          {/* Left Copy Column */}
+          <div className="lg:col-span-6">
+            <p className="inline-flex items-center gap-2 border border-[#059669] bg-[#ecfdf5] px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-[#065f46]">
+              4,695 Indian government schemes indexed
+            </p>
+            <h1 className="mt-5 font-display text-4xl font-bold tracking-tight text-black sm:text-5xl">
+              Discover schemes you actually qualify for.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#595959] sm:text-lg">
+              SchemeGuide pairs fast policy search with transparent, rule-based eligibility checks—so citizens see required documents, matching benefits, and official portal steps before applying.
+            </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handlePrimaryAction}
-              className="inline-flex items-center gap-2 bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500"
-            >
-              {user && !loading ? 'Go to dashboard' : 'Get started — Sign in'}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <a
-              href="#how-it-works"
-              className="inline-flex items-center gap-2 border border-white/70 bg-black/40 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-black/60"
-            >
-              Explore details
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            </a>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handlePrimaryAction}
+                className="inline-flex items-center gap-2 border border-[#047857] bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#065f46]"
+              >
+                {user && !loading ? 'Go to dashboard' : 'Get started — Sign in'}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center gap-2 border border-[#059669] bg-white px-6 py-3 text-sm font-semibold text-[#065f46] transition hover:bg-[#ecfdf5]"
+              >
+                How it works
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
+
+            <ul className="mt-9 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#ededed] pt-5 text-xs font-medium text-[#595959]">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+                <span>Deterministic rules engine</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+                <span>Official portal checklists</span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+                <span>Free citizen discovery</span>
+              </li>
+            </ul>
           </div>
 
-          {/* Carousel indicators */}
-          <div className="mt-8 flex items-center justify-center gap-2">
-            {images.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => setCurrentImageIndex(idx)}
-                aria-label={`Switch to slide ${idx + 1}`}
-                className={cx(
-                  'h-2 rounded-full transition-all duration-300',
-                  currentImageIndex === idx ? 'w-8 bg-emerald-400' : 'w-2 bg-white/50 hover:bg-white/80'
-                )}
+          {/* Right Editorial Photography + Product Preview */}
+          <div className="relative lg:col-span-6">
+            <div className="relative border border-[#059669] bg-[#f7f7f7] p-2">
+              <img
+                src="/hero/editorial-civic.jpg"
+                alt="Sunlit modern Indian civic sandstone courtyard and greenery"
+                className="aspect-[4/3] w-full object-cover"
               />
-            ))}
+            </div>
+
+            {/* Crisp grounded eligibility readout card */}
+            <div className="mt-4 border border-[#059669] bg-white p-4 shadow-[0_6px_20px_rgba(0,0,0,0.08)] sm:absolute sm:-bottom-6 sm:-left-6 sm:mt-0 sm:w-80">
+              <div className="flex items-center justify-between border-b border-[#ededed] pb-2">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#595959]">
+                  Eligibility Preview
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-[#065f46]">Rule-verified</span>
+              </div>
+              <ul className="mt-3 space-y-2.5 text-xs">
+                <li className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-black">PM-KISAN Samman Nidhi</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 bg-[#ecfdf5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#065f46]">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> ELIGIBLE
+                  </span>
+                </li>
+                <li className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-black">Post-Matric Scholarship</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 bg-[#fbf1de] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#9a5b00]">
+                    <Clock className="h-3 w-3" aria-hidden="true" /> REVIEW
+                  </span>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>
