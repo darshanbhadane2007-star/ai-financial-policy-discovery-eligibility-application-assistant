@@ -53,8 +53,16 @@ function verifyHs256Jwt(token: string, secret: string): Record<string, any> | nu
   }
 
   const now = Math.floor(Date.now() / 1000);
+  if (isProd() && typeof payload.exp !== 'number') return null;
   if (typeof payload.exp === 'number' && payload.exp < now) return null;
   if (typeof payload.nbf === 'number' && payload.nbf > now) return null;
+  const expectedIss = process.env.SUPABASE_JWT_ISSUER;
+  if (expectedIss && payload.iss !== expectedIss) return null;
+  const expectedAud = process.env.SUPABASE_JWT_AUDIENCE;
+  if (expectedAud) {
+    const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!aud.includes(expectedAud)) return null;
+  }
   if (!payload.sub || typeof payload.sub !== 'string') return null;
   return payload;
 }
