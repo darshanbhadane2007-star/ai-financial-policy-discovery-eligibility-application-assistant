@@ -36,20 +36,21 @@ function contrastRatio(hex1, hex2) {
 }
 
 const tokens = [
-  // Light theme tokens
-  { name: 'Light Body Text on Surface', fg: '#17202b', bg: '#ffffff', min: 4.5 },
-  { name: 'Light Muted Text on Surface', fg: '#546373', bg: '#ffffff', min: 4.5 },
-  { name: 'Light Brand Accent on Light Card', fg: '#0f766e', bg: '#ffffff', min: 4.5 },
-  { name: 'Light Error Alert on Light BG', fg: '#b42318', bg: '#fff5f5', min: 4.5 },
-  { name: 'Light Success Badge on Light BG', fg: '#067647', bg: '#f0fdf4', min: 4.5 },
-  { name: 'Light Card Border against App BG', fg: '#7c8ba1', bg: '#f8fafc', min: 3.0 },
+  // Light theme tokens (myScheme DESIGN.md)
+  { name: 'Light Ink on Canvas', fg: '#000000', bg: '#ffffff', min: 4.5 },
+  { name: 'Light Muted Text on Surface', fg: '#595959', bg: '#f7f7f7', min: 4.5 },
+  { name: 'Light Link Blue on Canvas', fg: '#0000ee', bg: '#ffffff', min: 4.5 },
+  { name: 'Light Emerald Brand on Canvas', fg: '#047857', bg: '#ffffff', min: 4.5 },
+  { name: 'Light Error Alert on Light BG', fg: '#b42318', bg: '#fbeae8', min: 4.5 },
+  { name: 'Light Success Badge on Light BG', fg: '#065f46', bg: '#ecfdf5', min: 4.5 },
+  { name: 'Light Hairline Border on Surface', fg: '#059669', bg: '#f7f7f7', min: 3.0 },
 
-  // Dark theme tokens
-  { name: 'Dark Body Text on Dark Surface', fg: '#f1f5f9', bg: '#0f172a', min: 4.5 },
-  { name: 'Dark Muted Text on Dark Surface', fg: '#94a3b8', bg: '#0f172a', min: 4.5 },
-  { name: 'Dark Brand Accent on Dark Surface', fg: '#2dd4bf', bg: '#0f172a', min: 4.5 },
-  { name: 'Dark Error Text on Dark Surface', fg: '#fca5a5', bg: '#0f172a', min: 4.5 },
-  { name: 'Dark Border against Dark Surface', fg: '#64748b', bg: '#0f172a', min: 3.0 },
+  // Dark theme tokens (myScheme DESIGN.md derived dark)
+  { name: 'Dark Text on Dark BG', fg: '#f5f5fe', bg: '#090916', min: 4.5 },
+  { name: 'Dark Muted Text on Dark Surface', fg: '#9b9ba6', bg: '#181824', min: 4.5 },
+  { name: 'Dark Accent on Dark BG', fg: '#6969ff', bg: '#090916', min: 4.5 },
+  { name: 'Dark Error Text on Dark Surface', fg: '#fca5a5', bg: '#181824', min: 4.5 },
+  { name: 'Dark Accent FG on Accent', fg: '#000000', bg: '#6969ff', min: 4.5 },
 ];
 
 let failedCount = 0;
