@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import {
+  CreditCard,
   Download,
   ExternalLink,
   FileText,
   LifeBuoy,
   Lock,
-  QrCode,
   Receipt,
   Search,
   Shield,
@@ -14,15 +14,13 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, Skeleton } from '../ui';
 import { ServicePaymentModal } from '../payment/ServicePaymentModal';
-import { formatPaiseToInr, getPaymentHistory } from '../../lib/paymentApi';
+import { formatPaiseToInr, getPaymentHistory, LEGAL_DISCLAIMER } from '../../lib/paymentApi';
 import {
   createSupportTicket,
   exportUserDataJson,
   fetchSupportTickets,
-  validateUpiVpa,
   type SupportTicketRecord,
   type TicketType,
-  type UserPreferencesRecord,
 } from '../../lib/settingsApi';
 import type { CustomerApplication, PaymentRecord, ServiceQuote } from '../../lib/types';
 
@@ -148,28 +146,17 @@ export function PrivacyPanel({
   );
 }
 
-// ─── F. Payment & Billing Preferences (YouPI / UPI Service Fees Only) ─────
+// ─── F. Payment & Billing Preferences (Razorpay Service Fees Only) ────────
 export function BillingPanel({
-  prefs,
-  onSaveUpiVpa,
   onToast,
 }: {
-  prefs: UserPreferencesRecord;
-  onSaveUpiVpa: (vpa: string) => Promise<void>;
   onToast: (msg: string, tone?: 'pass' | 'fail') => void;
 }) {
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [applications, setApplications] = useState<CustomerApplication[]>([]);
   const [quotes, setQuotes] = useState<ServiceQuote[]>([]);
-  const [upiDraft, setUpiDraft] = useState(prefs.preferredUpiVpa || '');
-  const [upiError, setUpiError] = useState<string | null>(null);
-  const [savingVpa, setSavingVpa] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
-
-  useEffect(() => {
-    setUpiDraft(prefs.preferredUpiVpa || '');
-  }, [prefs.preferredUpiVpa]);
 
   const loadHistory = () => {
     setLoading(true);
@@ -187,45 +174,31 @@ export function BillingPanel({
     loadHistory();
   }, []);
 
-  const handleSaveVpa = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const err = validateUpiVpa(upiDraft);
-    setUpiError(err);
-    if (err) return;
-    setSavingVpa(true);
-    try {
-      await onSaveUpiVpa(upiDraft.trim());
-    } finally {
-      setSavingVpa(false);
-    }
-  };
-
   const downloadReceipt = (p: PaymentRecord) => {
     const app = applications.find((a) => a.id === p.applicationId);
     const quote = quotes.find((q) => q.id === p.quoteId);
     const lines = [
-      'SchemeGuide — YouPI (UPI) Service Fee Receipt',
-      '=============================================',
-      `Payment ID:       ${p.id}`,
-      `Order Reference:  ${p.razorpayOrderId || p.id}`,
-      `YouPI Payment ID: ${p.youpiPaymentId || p.razorpayPaymentId || 'Pending'}`,
-      `UPI UTR:          ${p.utr || 'Pending'}`,
-      `Payment Gateway:  YouPI (UPI)`,
-      `Scheme ID:        ${app?.schemeId || 'N/A'}`,
-      `Status:           ${p.status}`,
-      `Amount Paid:      ${formatPaiseToInr(p.amountPaise)}`,
-      `Paid At:          ${p.capturedAt ? new Date(p.capturedAt).toLocaleString() : 'Pending'}`,
+      'SchemeGuide — Razorpay Service Fee Receipt',
+      '==========================================',
+      `Receipt Number:      ${p.receiptNumber || p.id}`,
+      `Payment ID:          ${p.id}`,
+      `Razorpay Order ID:   ${p.razorpayOrderId}`,
+      `Razorpay Payment ID: ${p.razorpayPaymentId || 'Pending'}`,
+      `Payment Gateway:     Razorpay Standard Checkout`,
+      `Scheme ID:           ${app?.schemeId || 'N/A'}`,
+      `Status:              ${p.status}`,
+      `Amount:              ${formatPaiseToInr(p.amountPaise)}`,
+      `Captured At:         ${p.capturedAt ? new Date(p.capturedAt).toLocaleString() : 'Pending'}`,
       '',
       ...(quote?.items.map((it) => `- ${it.description}: ${formatPaiseToInr(it.amountPaise)}`) || []),
       '',
-      'Note: Service fee paid to SchemeGuide via YouPI (UPI) for application assistance.',
-      'Government scheme approval is decided solely by the official authority.',
+      LEGAL_DISCLAIMER,
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `schemeguide-youpi-receipt-${p.id}.txt`;
+    a.download = `schemeguide-receipt-${p.receiptNumber || p.id}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -233,76 +206,31 @@ export function BillingPanel({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-lg font-semibold text-ink">Payment &amp; Billing (YouPI / UPI)</h2>
+        <h2 className="font-display text-lg font-semibold text-ink">Payment &amp; Billing (Razorpay)</h2>
         <p className="mt-1 text-sm text-muted">
-          SchemeGuide uses a transparent <strong>per-application service fee</strong> model powered by <strong>YouPI (UPI)</strong> — no subscriptions, memberships, or recurring charges.
+          SchemeGuide uses a transparent <strong>per-application service fee</strong> model powered by <strong>Razorpay Standard Checkout</strong> — no subscriptions, memberships, or recurring charges.
         </p>
       </div>
 
-      {/* YouPI Gateway Preferences Card */}
-      <form onSubmit={handleSaveVpa} className="space-y-4 rounded-[8px] border border-brand/30 bg-brand-050/40 p-4 sm:p-5">
+      {/* Razorpay Service Fee Info Card */}
+      <div className="space-y-4 rounded-[8px] border border-brand/30 bg-brand-050/40 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <QrCode className="h-4 w-4 text-brand" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-ink">YouPI (UPI) Payment Gateway</h3>
+            <CreditCard className="h-4 w-4 text-brand" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-ink">Razorpay Standard Checkout</h3>
           </div>
-          <Badge tone="pass">Active · UPI Only</Badge>
+          <Badge tone="neutral">UPI · Cards · NetBanking</Badge>
         </div>
         <p className="text-xs leading-relaxed text-ink-700">
-          Payments use instant UPI intent on mobile, QR code on desktop, and server-side UTR verification. Scheme discovery, eligibility checks, and checklists are always free.
+          Payments go directly to SchemeGuide through Razorpay for optional application assistance services. Scheme discovery, eligibility checks, and document checklists are always free.
         </p>
-
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-          <div className="space-y-1">
-            <label htmlFor="billing-upi-vpa" className="block text-xs font-semibold text-ink-700">
-              Preferred UPI ID (VPA)
-            </label>
-            <input
-              id="billing-upi-vpa"
-              type="text"
-              value={upiDraft}
-              onChange={(e) => {
-                setUpiDraft(e.target.value);
-                if (upiError) setUpiError(null);
-              }}
-              placeholder="yourname@okaxis or 9876543210@ybl"
-              className={INPUT_CLS}
-            />
-            {upiError && <p className="text-xs text-fail">{upiError}</p>}
-          </div>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={savingVpa || upiDraft.trim() === (prefs.preferredUpiVpa || '')}>
-              {savingVpa ? 'Saving…' : 'Save UPI ID'}
-            </Button>
-            {prefs.preferredUpiVpa && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={savingVpa}
-                onClick={async () => {
-                  setSavingVpa(true);
-                  try {
-                    setUpiDraft('');
-                    await onSaveUpiVpa('');
-                  } finally {
-                    setSavingVpa(false);
-                  }
-                }}
-              >
-                Remove
-              </Button>
-            )}
-          </div>
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand/20 pt-3">
           <p className="text-[11px] text-muted">Need paid filing or verification assistance for a scheme?</p>
           <Button type="button" variant="secondary" size="sm" onClick={() => setShowCheckout(true)}>
-            <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> Pay via YouPI (UPI)
+            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" /> Pay Service Fee
           </Button>
         </div>
-      </form>
+      </div>
 
       {/* Transaction history */}
       <div>
@@ -315,8 +243,8 @@ export function BillingPanel({
         ) : payments.length === 0 ? (
           <div className="rounded-[8px] border border-line/40 bg-surface p-8 text-center">
             <Receipt className="mx-auto h-8 w-8 text-faint" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-ink">No YouPI payments yet</p>
-            <p className="mt-1 text-xs text-muted">When you approve an application assistance quote and pay via YouPI (UPI), transaction references and receipts will appear here.</p>
+            <p className="mt-2 text-sm font-semibold text-ink">No service payments yet</p>
+            <p className="mt-1 text-xs text-muted">When you approve an application assistance quote and pay via Razorpay, transaction references and receipts will appear here.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -333,11 +261,10 @@ export function BillingPanel({
                         </Badge>
                       </div>
                       <p className="mt-1 font-mono text-[11px] text-muted">
-                        Order: {p.razorpayOrderId || p.id} · YouPI Ref: {p.youpiPaymentId || p.razorpayPaymentId || 'Pending'}
-                        {p.utr ? ` · UTR: ${p.utr}` : ''}
+                        Order: {p.razorpayOrderId} · Payment: {p.razorpayPaymentId || 'Pending'}
                       </p>
                       <p className="mt-0.5 text-xs text-muted">
-                        Via YouPI (UPI) · {p.capturedAt ? new Date(p.capturedAt).toLocaleString() : 'Awaiting confirmation'}
+                        Via Razorpay · {p.capturedAt ? new Date(p.capturedAt).toLocaleString() : 'Awaiting confirmation'}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -360,7 +287,7 @@ export function BillingPanel({
           schemeName="General Scheme Application Assistance"
           onClose={() => setShowCheckout(false)}
           onSuccess={(receipt) => {
-            onToast(`YouPI payment confirmed (${receipt.paymentId}).`, 'pass');
+            onToast(`Razorpay payment verified (${receipt.paymentId}).`, 'pass');
             setShowCheckout(false);
             loadHistory();
           }}
