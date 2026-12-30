@@ -5,7 +5,7 @@ import {
   createCustomerApplication,
   getQuoteForApplication,
   approveServiceQuote,
-  createRazorpayOrder,
+  createPaymentOrder,
   verifyPaymentSignature,
   processWebhook,
   reconcilePendingPayments,
@@ -82,7 +82,7 @@ paymentRouter.post('/payments/create-order', requireAuth, async (req: Request, r
     }
 
     const userId = req.user!.id;
-    const orderData = await createRazorpayOrder(quoteId, userId);
+    const orderData = await createPaymentOrder(quoteId, userId);
     res.status(201).json(orderData);
   } catch (err) {
     console.warn('Payment order creation failed:', (err as Error).message);
@@ -159,10 +159,7 @@ paymentRouter.get('/payments/history', requireAuth, async (req: Request, res: Re
 // ---------------------------------------------------------------------------
 
 export async function handleWebhookRoute(req: Request, res: Response): Promise<void> {
-  const signature =
-    (req.headers['x-razorpay-signature'] as string) ||
-    (req.headers['x-youpi-signature'] as string) ||
-    '';
+  const signature = (req.headers['x-youpi-signature'] as string) || '';
   if (!signature) {
     res.status(400).json({ error: 'Missing webhook signature header' });
     return;
