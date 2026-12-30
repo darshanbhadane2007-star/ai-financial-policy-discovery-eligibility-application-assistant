@@ -17,7 +17,7 @@ const VIEWPORTS = [
 async function signInFromLanding(page: import('@playwright/test').Page) {
   await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.locator('button[type="submit"]').click();
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForURL('**/dashboard');
 }
 
