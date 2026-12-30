@@ -180,7 +180,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
             <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
               <img
                 src="/hero/sector-business.jpg"
-                alt="Indian woman entrepreneur in a bright handloom and tailoring workshop"
+                alt="Indian small business entrepreneur smiling in a sunlit woodworking and craft workshop"
                 className="h-full w-full object-cover object-top"
                 loading="lazy"
               />
