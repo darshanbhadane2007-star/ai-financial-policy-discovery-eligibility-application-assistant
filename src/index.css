@@ -307,6 +307,40 @@ h5 {
 }
 .fp-pulse { animation: fp-pulse 1.4s ease-in-out infinite; }
 
+@keyframes sg-sheen {
+  0%, 72% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  80% { opacity: 0.65; }
+  100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+}
+.sg-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.sg-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  pointer-events: none;
+  animation: sg-sheen 6s ease-in-out infinite;
+}
+
+@keyframes sg-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+.sg-float {
+  animation: sg-float 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-sheen::after,
+  .sg-float {
+    animation: none;
+  }
+}
+
 @theme inline {
   --font-heading: 'Roboto', system-ui, -apple-system, sans-serif;
   --font-sans: 'Roboto', system-ui, -apple-system, sans-serif;
