@@ -12,7 +12,6 @@ export function Dashboard() {
   const { activeCase, loading } = useCase();
   const navigate = useNavigate();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
 
   const heroSlides = [
     {
@@ -43,15 +42,11 @@ export function Dashboard() {
   ];
 
   useEffect(() => {
-    if (isPaused) return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       setCurrentImageIndex((prev) => (prev + 1) % heroSlides.length);
     }, 4000);
-    return () => clearInterval(timer);
-  }, [isPaused, heroSlides.length]);
-
-  const nextSlide = () => setCurrentImageIndex((prev) => (prev + 1) % heroSlides.length);
-  const prevSlide = () => setCurrentImageIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
+    return () => window.clearInterval(timer);
+  }, [heroSlides.length]);
 
   if (loading || !activeCase) return <DashboardSkeleton />;
 
@@ -91,12 +86,8 @@ export function Dashboard() {
 
   return (
     <div className="fp-fade-in">
-      {/* Interactive Hero Carousel */}
-      <div 
-        className="group relative mb-6 flex min-h-[360px] items-center overflow-hidden rounded-[var(--radius)] shadow-[var(--shadow-lift)]"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-      >
+      {/* Automatic 4s Hero Slideshow (no manual controls) */}
+      <div className="relative mb-6 flex min-h-[360px] items-center overflow-hidden rounded-[var(--radius)] shadow-[var(--shadow-lift)]">
         {/* Full Image Background Carousel */}
         <div className="absolute inset-0 z-0 bg-white">
           <AnimatePresence mode="popLayout">
@@ -148,42 +139,6 @@ export function Dashboard() {
             >
               Browse matched schemes <Icon name="arrow" size={15} />
             </Link>
-          </div>
-        </div>
-
-        {/* Carousel Controls: Arrows & Indicators */}
-        <div className="absolute bottom-4 right-6 z-20 flex items-center gap-3">
-          {/* Dot Indicators */}
-          <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 backdrop-blur-md">
-            {heroSlides.map((s, idx) => (
-              <button
-                key={idx}
-                onClick={() => setCurrentImageIndex(idx)}
-                aria-label={`Go to slide ${idx + 1}`}
-                className={cx(
-                  'h-2 rounded-full transition-all duration-300',
-                  currentImageIndex === idx ? 'w-6 bg-white' : 'w-2 bg-white/40 hover:bg-white/70'
-                )}
-              />
-            ))}
-          </div>
-
-          {/* Navigation Arrows */}
-          <div className="flex items-center gap-1">
-            <button
-              onClick={prevSlide}
-              aria-label="Previous slide"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/70"
-            >
-              <span className="text-sm font-bold">‹</span>
-            </button>
-            <button
-              onClick={nextSlide}
-              aria-label="Next slide"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/70"
-            >
-              <span className="text-sm font-bold">›</span>
-            </button>
           </div>
         </div>
       </div>
