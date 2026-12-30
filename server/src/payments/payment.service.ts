@@ -367,7 +367,7 @@ export async function createPaymentOrder(
     amountPaise: quote.totalPaise,
     paymentId: youpiSession.paymentId,
     currency: 'INR',
-    keyId: YOUPI_MERCHANT_KEY,
+    keyId: process.env.YOUPI_PUBLIC_KEY_ID || '',
     checkoutUrl: youpiSession.checkoutUrl,
     upiUri: youpiSession.upiUri,
     payeeVpa: youpiSession.payeeVpa,
@@ -558,18 +558,21 @@ export async function processWebhook(
     if (
       event.event === 'RECONCILED' ||
       event.event === 'OBSERVED_SUCCESS' ||
-      event.event === 'MANUAL_REVIEW' ||
       event.event === 'payment.captured' ||
       event.event === 'order.paid'
     ) {
       const entity = event.payload?.payment?.entity;
       const webhookAmount = entity?.amount ?? event.amountPaise;
       const webhookCurrency = entity?.currency ?? event.currency;
-      if (webhookAmount !== undefined && Number(webhookAmount) !== payment.amountPaise) {
+      const parsedAmount = Number(webhookAmount);
+      if (webhookAmount === undefined || !Number.isFinite(parsedAmount) || parsedAmount !== payment.amountPaise) {
         throw new Error('Webhook amount mismatch');
       }
       if (webhookCurrency !== undefined && webhookCurrency !== payment.currency) {
         throw new Error('Webhook currency mismatch');
+      }
+      if (payment.status === 'REFUNDED') {
+        return { processed: false, reason: 'already_refunded' };
       }
 
       payment.status = 'CAPTURED';
@@ -616,9 +619,13 @@ export async function processWebhook(
           await client.query('ROLLBACK');
           return;
         }
-        if (payment && payment.status === 'CAPTURED') {
+        if (
+          payment &&
+          payment.status === 'CAPTURED' &&
+          event.event !== 'MANUAL_REVIEW'
+        ) {
           await client.query(
-            `UPDATE payments SET status = 'CAPTURED', payment_method = $1, verified_at = $2, captured_at = $2, updated_at = $2 WHERE razorpay_order_id = $3`,
+            `UPDATE payments SET status = 'CAPTURED', payment_method = $1, verified_at = $2, captured_at = $2, updated_at = $2 WHERE razorpay_order_id = $3 AND status NOT IN ('CAPTURED','REFUNDED')`,
             [payment.paymentMethod || 'UPI', now, payment.razorpayOrderId]
           );
           await client.query(`UPDATE service_quotes SET status = 'PAID' WHERE id = $1`, [payment.quoteId]);
