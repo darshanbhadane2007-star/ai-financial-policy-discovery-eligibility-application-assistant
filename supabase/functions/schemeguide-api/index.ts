@@ -240,11 +240,15 @@ function evaluateEligibility(s: SchemeRow, p: UserProfile) {
     reasons.push(missing.length > 0 ? `Additional details required: ${missing.join(", ")}` : "All specified criteria satisfied");
   }
 
+  const reqStatesList = asList(crit.states);
   return {
     scheme_id: s.scheme_id,
     scheme_name: s.name,
     status,
     decision_label: decisionLabel,
+    scheme_level: reqStatesList.length === 0 ? "national" : "state",
+    states: reqStatesList,
+    category: s.category || "",
     reasons,
     verified_conditions: verified,
     failed_conditions: failed,
