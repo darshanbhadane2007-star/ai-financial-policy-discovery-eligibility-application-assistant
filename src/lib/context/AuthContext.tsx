@@ -9,6 +9,7 @@ import {
   signUpWithEmail,
   signOutUser,
 } from '../supabase';
+import { applyVisualPreferences, fetchUserPreferences } from '../settingsApi';
 
 interface AuthContextValue {
   user: User | null;
@@ -105,6 +106,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
     };
   }, []);
+
+  // Apply saved display/accessibility preferences globally across refreshes
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    fetchUserPreferences(user)
+      .then((prefs) => {
+        if (active) applyVisualPreferences(prefs);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   return (
     <AuthContext.Provider
