@@ -153,14 +153,25 @@ export async function sendPasswordResetEmail(email: string): Promise<{ error: Er
     return { error: new Error('Password reset requires Supabase Auth configuration.') };
   }
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/settings`,
+    redirectTo: `${window.location.origin}/settings?tab=security`,
   });
   return { error };
 }
 
+/** Generate raw + SHA-256 hashed nonce pair required by Supabase Google ID token checks. */
+export async function createGoogleNoncePair(): Promise<{ rawNonce: string; hashedNonce: string }> {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const rawNonce = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
+  const hashedNonce = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return { rawNonce, hashedNonce };
+}
+
 // Exchange a Google Identity Services ID token (real Google Sign-In)
 export async function signInWithGoogleCredential(
-  credential: string
+  credential: string,
+  nonce?: string
 ): Promise<{ user: User | null; error: Error | null }> {
   if (!credential) {
     return { user: null, error: new Error('Missing Google credential token') };
@@ -170,6 +181,7 @@ export async function signInWithGoogleCredential(
     const { data, error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: credential,
+      ...(nonce ? { nonce } : {}),
     });
     if (data?.session?.access_token) {
       localStorage.setItem('schemeguide_token', data.session.access_token);
