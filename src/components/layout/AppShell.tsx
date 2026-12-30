@@ -19,10 +19,11 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { Link, useLocation, useNavigate } from '../../lib/router';
+import { Link, useLocation, useNavigate, useSearch } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import { LANG_OPTIONS, useLanguage, type AppLang } from '../../lib/i18n';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { isRealSupabaseUser } from '../../lib/settingsApi';
 import {
   fetchNotifications,
   loadCompareIds,
@@ -72,6 +73,7 @@ export function Wordmark({ compact }: { compact?: boolean }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useLocation();
+  const search = useSearch();
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const pushToast = useToast();
@@ -109,17 +111,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('schemeguide_notifications_change', loadNotifs);
     window.addEventListener('schemeguide_compare_change', loadCmp);
 
-    // Real-time Supabase channel for scheme catalog updates & user notifications
+    // Real-time Supabase channel scoped to current user (no re-subscribe on route change)
+    const realUser = isRealSupabaseUser(user);
     const channel = isSupabaseConfigured
       ? supabase
-          .channel('sg-realtime-bell')
+          .channel(`sg-realtime-bell-${realUser ? user!.id : 'anon'}`)
           .on(
             'postgres_changes',
             { event: 'INSERT', schema: 'public', table: 'scheme_updates' },
             (payload) => {
               const row = payload.new as { scheme_name?: string; change_type?: string };
               if (active) {
-                setUnreadCount((c) => c + 1);
                 pushToast({
                   msg: `Scheme ${row.change_type === 'added' ? 'added' : 'updated'}: ${row.scheme_name || 'Catalog updated'}`,
                   tone: 'info',
@@ -130,9 +132,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           )
           .on(
             'postgres_changes',
-            { event: 'INSERT', schema: 'public', table: 'user_notifications' },
+            realUser
+              ? { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user!.id}` }
+              : { event: 'INSERT', schema: 'public', table: 'user_notifications' },
             () => {
-              loadNotifs();
+              if (realUser) loadNotifs();
             }
           )
           .subscribe()
@@ -144,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener('schemeguide_compare_change', loadCmp);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [user, path]);
+  }, [user]);
 
   const userDisplayName =
     user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Citizen';
@@ -162,9 +166,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   ) => {
     const isSupport = n.to.includes('tab=support');
     const isActive = isSupport
-      ? path === '/settings' && window.location.search.includes('tab=support')
+      ? path === '/settings' && search.includes('tab=support')
       : n.to === '/settings'
-        ? path === '/settings' && !window.location.search.includes('tab=support')
+        ? path === '/settings' && !search.includes('tab=support')
         : path === n.to || (n.to !== '/dashboard' && path.startsWith(n.to + '/'));
     const IconComp = n.icon;
     const badge =
@@ -461,21 +465,28 @@ export function SchemeSearch() {
   useEffect(() => {
     if (!open || !q.trim()) {
       setItems([]);
+      setLoading(false);
       return;
     }
+    let cancelled = false;
+    setLoading(true);
     const timer = window.setTimeout(async () => {
-      setLoading(true);
       try {
         const res = await queryCatalogSchemes({ q: q.trim(), limit: 6 });
-        setItems(res.items);
-        setActive(0);
+        if (!cancelled) {
+          setItems(res.items);
+          setActive(0);
+        }
       } catch {
-        setItems([]);
+        if (!cancelled) setItems([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }, 220);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [q, open]);
 
   useEffect(() => {
@@ -513,7 +524,7 @@ export function SchemeSearch() {
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (items[active]) go(items[active].scheme_id);
+      if (!loading && items[active]) go(items[active].scheme_id);
       else if (q.trim()) {
         setOpen(false);
         navigate(`/discover?q=${encodeURIComponent(q.trim())}`);
