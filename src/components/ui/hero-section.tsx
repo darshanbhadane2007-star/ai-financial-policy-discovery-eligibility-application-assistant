@@ -19,25 +19,25 @@ type Lang = 'en' | 'hi';
 
 const HERO_SLIDES = [
   {
-    src: '/hero/schemeguide-hero.jpg',
+    src: '/hero/schemeguide-hero-4k.webp',
     alt: 'Diverse Indian citizens connected to government schemes across India',
     desktopPos: 'object-[78%_48%]',
     mobilePos: 'object-[72%_52%]',
   },
   {
-    src: '/hero/slide-2-agriculture.jpg',
+    src: '/hero/slide-2-agriculture-4k.webp',
     alt: 'Indian farmer family exploring PM-KISAN, Crop Insurance, Soil Health Card, and Solar Pump schemes',
     desktopPos: 'object-[80%_26%]',
     mobilePos: 'object-[70%_42%]',
   },
   {
-    src: '/hero/slide-3-msme.jpg',
+    src: '/hero/slide-3-msme-4k.webp',
     alt: 'Indian women entrepreneurs exploring Mudra Loan, PM Vishwakarma, Skill India, and PMEGP schemes',
     desktopPos: 'object-[78%_32%]',
     mobilePos: 'object-[68%_40%]',
   },
   {
-    src: '/hero/slide-4-farmer.jpg',
+    src: '/hero/slide-4-farmer-4k.webp',
     alt: 'Indian farmer inspecting lush green crops beside drip irrigation at sunrise',
     desktopPos: 'object-[75%_14%]',
     mobilePos: 'object-[68%_22%]',
@@ -114,9 +114,6 @@ export function HeroSection({
   const t = COPY[lang];
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
     const id = window.setTimeout(() => {
       setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
     }, SLIDE_INTERVAL_MS);
@@ -223,14 +220,16 @@ export function HeroSection({
           className="pointer-events-none absolute -bottom-24 left-[8%] z-0 h-64 w-64 rounded-full bg-[#f59e0b] opacity-15 blur-[100px]"
         />
 
-        {/* Desktop full-bleed 4-image crossfade slideshow (2s interval) */}
+        {/* Desktop full-bleed 4K 4-image crossfade slideshow (always 2s interval) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 hidden lg:block">
           {HERO_SLIDES.map((slide, idx) => (
             <img
               key={slide.src}
               src={slide.src}
               alt=""
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${slide.desktopPos} ${
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
+              decoding={idx === 0 ? 'sync' : 'async'}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${slide.desktopPos} ${
                 idx === slideIdx ? 'opacity-100' : 'opacity-0'
               }`}
             />
@@ -239,27 +238,29 @@ export function HeroSection({
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(90deg, rgba(248,250,252,0.95) 0%, rgba(248,250,252,0.86) 34%, rgba(248,250,252,0.28) 52%, rgba(248,250,252,0.0) 68%)',
+                'linear-gradient(90deg, rgba(248,250,252,0.96) 0%, rgba(248,250,252,0.88) 32%, rgba(248,250,252,0.20) 48%, rgba(248,250,252,0.0) 58%)',
             }}
           />
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#f8fafc] to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#f8fafc] to-transparent" />
         </div>
 
-        {/* Mobile/Tablet top hero slideshow */}
-        <div className="relative h-56 w-full overflow-hidden sm:h-72 lg:hidden">
+        {/* Mobile/Tablet top hero 4K slideshow */}
+        <div className="relative h-60 w-full overflow-hidden sm:h-72 lg:hidden">
           {HERO_SLIDES.map((slide, idx) => (
             <img
               key={slide.src}
               src={slide.src}
               alt={idx === slideIdx ? slide.alt : ''}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${slide.mobilePos} ${
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
+              decoding={idx === 0 ? 'sync' : 'async'}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${slide.mobilePos} ${
                 idx === slideIdx ? 'opacity-100' : 'opacity-0'
               }`}
             />
           ))}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#f8fafc] via-[#f8fafc]/70 to-transparent"
+            className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#f8fafc] via-[#f8fafc]/60 to-transparent"
           />
           {/* Mobile language toggle */}
           <button
@@ -270,12 +271,31 @@ export function HeroSection({
             <Globe className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
             {lang === 'en' ? 'हिन्दी' : 'English'}
           </button>
+
+          {/* Mobile slide dots */}
+          <div
+            aria-label="Mobile hero slideshow controls"
+            className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/60 bg-white/75 px-2.5 py-1 shadow-sm backdrop-blur-md"
+          >
+            {HERO_SLIDES.map((slide, idx) => (
+              <button
+                key={slide.src}
+                type="button"
+                onClick={() => setSlideIdx(idx)}
+                aria-label={`Show slide ${idx + 1} of ${HERO_SLIDES.length}`}
+                aria-current={idx === slideIdx ? 'true' : undefined}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  idx === slideIdx ? 'w-5 bg-[#047857]' : 'w-1.5 bg-[#0B1F33]/35'
+                }`}
+              />
+            ))}
+          </div>
         </div>
 
-        {/* Slide indicator dots */}
+        {/* Desktop slide indicator dots + live counter */}
         <div
           aria-label="Hero slideshow controls"
-          className="absolute bottom-4 right-6 z-20 hidden items-center gap-2 rounded-full border border-white/60 bg-white/65 px-3 py-1.5 shadow-sm backdrop-blur-md lg:flex"
+          className="absolute bottom-4 right-6 z-20 hidden items-center gap-2 rounded-full border border-white/70 bg-white/75 px-3 py-1.5 shadow-sm backdrop-blur-md lg:flex"
         >
           {HERO_SLIDES.map((slide, idx) => (
             <button
@@ -289,6 +309,9 @@ export function HeroSection({
               }`}
             />
           ))}
+          <span className="ml-1 font-mono text-[11px] font-semibold text-[#0B1F33]">
+            {slideIdx + 1}/{HERO_SLIDES.length}
+          </span>
         </div>
 
         {/* Foreground Content Grid */}
