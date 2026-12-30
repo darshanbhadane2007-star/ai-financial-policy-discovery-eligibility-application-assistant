@@ -16,7 +16,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
-  signInWithGoogleCredential: (credential: string) => Promise<{ user: User | null; error: Error | null }>;
+  signInWithGoogleCredential: (credential: string, nonce?: string) => Promise<{ user: User | null; error: Error | null }>;
   signInWithEmail: (e: string, p: string) => Promise<{ user: User | null; error: Error | null }>;
   signUpWithEmail: (e: string, p: string) => Promise<{ user: User | null; session: Session | null; error: Error | null }>;
   signOut: () => Promise<{ error: Error | null }>;
