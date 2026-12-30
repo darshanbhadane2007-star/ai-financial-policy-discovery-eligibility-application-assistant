@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, ExternalLink, Scale, Search } from 'lucide-react';
-import { Link } from '../lib/router';
+import { Link, useSearch } from '../lib/router';
 import { useAuth } from '../lib/context/AuthContext';
 import {
   INDIAN_STATES,
@@ -23,11 +23,20 @@ const PAGE_SIZE = 18;
 
 export function Discover() {
   const { user } = useAuth();
-  const initialParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const search = useSearch();
+  const initialParams = new URLSearchParams(search);
 
   const [query, setQuery] = useState(initialParams.get('q') || '');
   const [debouncedQ, setDebouncedQ] = useState(query);
   const [sector, setSector] = useState(initialParams.get('sector') || '');
+
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    const nextQ = p.get('q');
+    const nextSec = p.get('sector');
+    if (nextQ !== null) { setQuery(nextQ); setDebouncedQ(nextQ); setPage(0); }
+    if (nextSec !== null) { setSector(nextSec); setPage(0); }
+  }, [search]);
   const [level, setLevel] = useState<'all' | 'national' | 'state'>('all');
   const [stateFilter, setStateFilter] = useState('');
   const [sort, setSort] = useState<'relevance' | 'name' | 'verified'>('relevance');
