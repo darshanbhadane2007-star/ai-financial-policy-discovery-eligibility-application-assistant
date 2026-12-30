@@ -18,8 +18,8 @@
     }
   ],
   "rewrites": [
-    { "source": "/ai/:path*", "destination": "https://YOUR-AI.onrender.com/:path*" },
-    { "source": "/core/:path*", "destination": "https://YOUR-API.onrender.com/:path*" },
+    { "source": "/ai/:path*", "destination": "https://lljfbdodedqjpnyqdxic.supabase.co/functions/v1/schemeguide-api/:path*" },
+    { "source": "/core/:path*", "destination": "https://lljfbdodedqjpnyqdxic.supabase.co/functions/v1/schemeguide-api/:path*" },
     { "source": "/((?!ai/|core/).*)", "destination": "/index.html" }
   ]
 }
