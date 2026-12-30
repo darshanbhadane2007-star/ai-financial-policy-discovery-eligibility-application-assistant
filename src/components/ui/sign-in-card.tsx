@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
-import { Mail, Lock, Eye, EyeClosed, ArrowRight, CheckCircle2, Clock, ChevronDown, X } from 'lucide-react';
+import { Mail, Lock, Eye, EyeClosed, ArrowRight, CheckCircle2, ChevronDown, X } from 'lucide-react';
 import { Link, useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import { GOOGLE_CLIENT_ID } from '../../lib/supabase';
+import { EligibilityPreviewCard } from './eligibility-preview';
 import { LandingSections } from './landing-sections';
 import { cx } from './index';
 
@@ -310,39 +311,9 @@ export function SignInCard() {
             </ul>
           </div>
 
-          {/* Right Editorial Photography + Product Preview */}
-          <div className="relative lg:col-span-6">
-            <div className="relative border border-[#059669] bg-[#f7f7f7] p-2">
-              <img
-                src="/hero/editorial-civic.jpg"
-                alt="Sunlit modern Indian civic sandstone courtyard and greenery"
-                className="aspect-[4/3] w-full object-cover"
-              />
-            </div>
-
-            {/* Crisp grounded eligibility readout card */}
-            <div className="mt-4 border border-[#059669] bg-white p-4 shadow-[0_6px_20px_rgba(0,0,0,0.08)] sm:absolute sm:-bottom-6 sm:-left-6 sm:mt-0 sm:w-80">
-              <div className="flex items-center justify-between border-b border-[#ededed] pb-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#595959]">
-                  Eligibility Preview
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-[#065f46]">Rule-verified</span>
-              </div>
-              <ul className="mt-3 space-y-2.5 text-xs">
-                <li className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-black">PM-KISAN Samman Nidhi</span>
-                  <span className="inline-flex shrink-0 items-center gap-1 bg-[#ecfdf5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#065f46]">
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> ELIGIBLE
-                  </span>
-                </li>
-                <li className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-black">Post-Matric Scholarship</span>
-                  <span className="inline-flex shrink-0 items-center gap-1 bg-[#fbf1de] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#9a5b00]">
-                    <Clock className="h-3 w-3" aria-hidden="true" /> REVIEW
-                  </span>
-                </li>
-              </ul>
-            </div>
+          {/* Right Interactive Eligibility Preview (clean, non-overlapping) */}
+          <div className="lg:col-span-6">
+            <EligibilityPreviewCard onStart={handlePrimaryAction} />
           </div>
         </div>
       </section>
