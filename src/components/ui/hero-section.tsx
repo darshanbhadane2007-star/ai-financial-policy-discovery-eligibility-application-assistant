@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  CheckCircle2,
+  ArrowRight,
   ChevronDown,
   Globe,
-  Search,
   Sparkles,
-  Zap,
 } from 'lucide-react';
 import { Link } from '../../lib/router';
 
@@ -18,20 +16,6 @@ interface HeroSectionProps {
 }
 
 type Lang = 'en' | 'hi';
-type WidgetTab = 'search' | 'eligibility';
-
-const AGE_GROUPS = ['18–25', '26–40', '41–59', '60+'] as const;
-const STATES = [
-  'All India',
-  'Maharashtra',
-  'Uttar Pradesh',
-  'Karnataka',
-  'Tamil Nadu',
-  'Gujarat',
-  'Rajasthan',
-  'Bihar',
-  'West Bengal',
-] as const;
 
 const COPY = {
   en: {
@@ -40,13 +24,7 @@ const COPY = {
     titleAccent: 'You Are Eligible For',
     titleEnd: '. Instantly.',
     sub: 'SchemeGuide pairs AI-assisted search with deterministic rules to match Indian students, farmers, women entrepreneurs, and seniors with scholarships, subsidies, pensions, and social welfare benefits.',
-    tabSearch: 'Search Scheme',
-    tabEligibility: 'Check My Eligibility',
-    placeholder: 'Occupation or need (student, farmer...)',
-    ageLabel: 'Age group',
-    stateLabel: 'State',
     cta: 'Check My Eligibility',
-    trust: 'Free Discovery • Official Portal Checklists • English & हिन्दी',
     checkBtn: 'Check Eligibility',
     nav: {
       how: 'How It Works',
@@ -56,11 +34,6 @@ const COPY = {
       scholarships: 'Scholarships',
       faqs: 'FAQs',
     },
-    stats: [
-      { value: '4,695+', label: 'Central & State Schemes' },
-      { value: 'Rule-Verified', label: 'Deterministic Engine' },
-      { value: 'Free & Open', label: 'English & हिन्दी Support' },
-    ],
   },
   hi: {
     badge: 'AI-संचालित खोज • 4,695+ योजनाएँ सूचीबद्ध',
@@ -68,13 +41,7 @@ const COPY = {
     titleAccent: 'जिनके लिए आप पात्र हैं',
     titleEnd: '। तुरंत।',
     sub: 'SchemeGuide भारतीय छात्रों, किसानों, महिला उद्यमियों और वरिष्ठ नागरिकों को छात्रवृत्ति, सब्सिडी, पेंशन और कल्याण योजनाओं से सटीक नियमों के साथ तुरंत जोड़ता है।',
-    tabSearch: 'योजना खोजें',
-    tabEligibility: 'पात्रता जांचें',
-    placeholder: 'व्यवसाय या ज़रूरत लिखें (जैसे: छात्र, किसान, व्यवसाय...)',
-    ageLabel: 'आयु वर्ग',
-    stateLabel: 'राज्य',
     cta: 'मेरी पात्रता जांचें',
-    trust: 'निःशुल्क खोज • आधिकारिक दस्तावेज़ सूची • हिंदी व अंग्रेज़ी',
     checkBtn: 'पात्रता जांचें',
     nav: {
       how: 'कैसे काम करता है',
@@ -84,11 +51,6 @@ const COPY = {
       scholarships: 'छात्रवृत्ति',
       faqs: 'सामान्य प्रश्न',
     },
-    stats: [
-      { value: '4,695+', label: 'केंद्र व राज्य योजनाएँ' },
-      { value: 'नियम-सत्यापित', label: 'सटीक पात्रता इंजन' },
-      { value: 'निःशुल्क', label: 'हिंदी व अंग्रेज़ी सहायता' },
-    ],
   },
 } as const;
 
@@ -119,19 +81,7 @@ export function HeroSection({
   onCheckEligibility,
 }: HeroSectionProps) {
   const [lang, setLang] = useState<Lang>('en');
-  const [tab, setTab] = useState<WidgetTab>('eligibility');
-  const [query, setQuery] = useState('');
-  const [age, setAge] = useState<string>('26–40');
-  const [stateName, setStateName] = useState<string>('All India');
   const t = COPY[lang];
-
-  const handleWidgetSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parts = [query.trim()];
-    if (stateName !== 'All India') parts.push(stateName);
-    if (tab === 'eligibility') parts.push(`age ${age}`);
-    onCheckEligibility(parts.filter(Boolean).join(' '));
-  };
 
   return (
     <>
@@ -273,8 +223,8 @@ export function HeroSection({
         </div>
 
         {/* Foreground Content Grid */}
-        <div className="relative z-10 mx-auto max-w-7xl px-4 pb-12 pt-2 sm:px-6 lg:px-8 lg:py-16">
-          <div className="w-full max-w-[540px] lg:max-w-[49%]">
+        <div className="relative z-10 mx-auto flex max-w-7xl items-center px-4 pb-14 pt-4 sm:px-6 lg:min-h-[540px] lg:px-8 lg:py-24">
+          <div className="w-full max-w-[540px] lg:max-w-[46%]">
             {/* Tagline Badge */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
@@ -291,7 +241,7 @@ export function HeroSection({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="mt-5 font-display text-3xl font-bold leading-[1.12] tracking-tight text-[#0B1F33] sm:text-4xl lg:text-[46px]"
+              className="mt-5 font-display text-3xl font-bold leading-[1.12] tracking-tight text-[#0B1F33] sm:text-4xl lg:text-[48px]"
             >
               {t.titleStart}
               <span className="bg-gradient-to-r from-[#2563EB] to-[#0F766E] bg-clip-text text-transparent">
@@ -305,139 +255,33 @@ export function HeroSection({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="mt-4 max-w-xl text-sm leading-relaxed text-[#334155] sm:text-base"
+              className="mt-5 max-w-xl text-sm leading-relaxed text-[#334155] sm:text-base"
             >
               {t.sub}
             </motion.p>
 
-            {/* Frosted Glass Interactive Discovery Widget */}
-            <motion.form
-              onSubmit={handleWidgetSubmit}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.4 }}
-              className="sg-sheen relative mt-6 rounded-[20px] border border-white/75 bg-white/60 p-4 shadow-[0_12px_40px_rgba(31,38,135,0.12)] backdrop-blur-2xl transition-all duration-300 hover:shadow-[0_18px_48px_rgba(37,99,235,0.16)] sm:p-5"
-            >
-              {/* 2-Tab Selector */}
-              <div
-                role="tablist"
-                aria-label="Discovery mode"
-                className="grid grid-cols-2 gap-1 rounded-[14px] border border-white/70 bg-slate-100/75 p-1 backdrop-blur-sm"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'search'}
-                  onClick={() => setTab('search')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 text-xs font-semibold transition sm:text-[13px] ${
-                    tab === 'search'
-                      ? 'bg-white text-[#0B1F33] shadow-sm'
-                      : 'text-[#475569] hover:text-[#0B1F33]'
-                  }`}
-                >
-                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t.tabSearch}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'eligibility'}
-                  onClick={() => setTab('eligibility')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 text-xs font-semibold transition sm:text-[13px] ${
-                    tab === 'eligibility'
-                      ? 'bg-white text-[#0B1F33] shadow-sm'
-                      : 'text-[#475569] hover:text-[#0B1F33]'
-                  }`}
-                >
-                  <Zap className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
-                  <span>{t.tabEligibility}</span>
-                </button>
-              </div>
-
-              {/* Search / Need Input */}
-              <div className="relative mt-3.5">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#475569]" aria-hidden="true" />
-                <input
-                  type="text"
-                  aria-label="Occupation or scheme need"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.placeholder}
-                  className="w-full rounded-[12px] border border-slate-200/90 bg-white/85 py-3 pl-10 pr-4 text-sm text-[#0B1F33] placeholder:text-[#64748b] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
-                />
-              </div>
-
-              {/* Quick Age Pills + State Selector */}
-              <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.ageLabel}>
-                  {AGE_GROUPS.map((grp) => (
-                    <button
-                      key={grp}
-                      type="button"
-                      onClick={() => setAge(grp)}
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                        age === grp
-                          ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
-                          : 'border-slate-200/90 bg-white/75 text-[#334155] hover:border-[#2563EB]/40'
-                      }`}
-                    >
-                      {grp}
-                    </button>
-                  ))}
-                </div>
-
-                <label className="relative shrink-0">
-                  <select
-                    aria-label={t.stateLabel}
-                    value={stateName}
-                    onChange={(e) => setStateName(e.target.value)}
-                    className="w-full appearance-none rounded-[12px] border border-slate-200/90 bg-white/85 py-1.5 pl-3 pr-8 text-xs font-medium text-[#0B1F33] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 sm:w-auto"
-                  >
-                    {STATES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#475569]" aria-hidden="true" />
-                </label>
-              </div>
-
-              {/* Gradient CTA Button */}
-              <button
-                type="submit"
-                className="sg-sheen mt-4 flex w-full items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#2563EB] to-[#0F766E] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(37,99,235,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:from-[#1d4ed8] hover:to-[#115e59] hover:shadow-[0_12px_28px_rgba(15,118,110,0.32)]"
-              >
-                <span>{t.cta}</span>
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-[#334155]">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" aria-hidden="true" />
-                <span>{t.trust}</span>
-              </p>
-            </motion.form>
-
-            {/* 3 Glassmorphic Quick Stat Mini-Cards (honest, verified metrics) */}
+            {/* Primary Actions */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.5 }}
-              className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3"
+              transition={{ duration: 0.5, delay: 0.4 }}
+              className="mt-8 flex flex-wrap items-center gap-3"
             >
-              {t.stats.map((item) => (
-                <div
-                  key={item.value}
-                  className="rounded-[14px] border border-white/75 bg-white/60 px-2.5 py-3 text-center shadow-[0_8px_24px_rgba(31,38,135,0.08)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-[#2563EB]/30 hover:shadow-[0_12px_30px_rgba(37,99,235,0.16)] sm:px-3"
-                >
-                  <p className="font-display text-sm font-bold tracking-tight text-[#0B1F33] sm:text-base">
-                    {item.value}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-medium leading-snug text-[#334155] sm:text-[11px]">
-                    {item.label}
-                  </p>
-                </div>
-              ))}
+              <button
+                type="button"
+                onClick={() => onCheckEligibility()}
+                className="sg-sheen inline-flex items-center gap-2 rounded-[14px] bg-gradient-to-r from-[#2563EB] to-[#0F766E] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(37,99,235,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:from-[#1d4ed8] hover:to-[#115e59] hover:shadow-[0_12px_28px_rgba(15,118,110,0.32)]"
+              >
+                <span>{isSignedIn ? 'Dashboard' : t.cta}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center gap-2 rounded-[14px] border border-white/80 bg-white/70 px-6 py-3.5 text-sm font-semibold text-[#0B1F33] shadow-[0_6px_20px_rgba(31,38,135,0.08)] backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563EB]/30 hover:bg-white/90"
+              >
+                <span>{t.nav.how}</span>
+                <ChevronDown className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+              </a>
             </motion.div>
           </div>
         </div>
