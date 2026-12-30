@@ -4,14 +4,14 @@ import crypto from 'crypto';
 import {
   createCustomerApplication,
   approveServiceQuote,
-  createRazorpayOrder,
+  createPaymentOrder,
   verifyPaymentSignature,
   processWebhook,
   getUserPaymentHistory,
   formatPaise,
   LEGAL_DISCLAIMER,
 } from '../payment.service';
-import { RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } from '../razorpay';
+import { YOUPI_WEBHOOK_SECRET } from '../youpi';
 
 describe('Payment Service Fee and Sandbox Lifecycle', () => {
   it('executes full payment lifecycle including approval, signing, webhook deduplication and history', async () => {
@@ -40,7 +40,7 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
     // 2. Reject Order Creation if Quote Not Approved
     await assert.rejects(
       async () => {
-        await createRazorpayOrder(quote.id, userId);
+        await createPaymentOrder(quote.id, userId);
       },
       /approve the quote first/,
       'Should reject order creation when quote is only ISSUED'
@@ -51,7 +51,7 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
     assert.strictEqual(approvedQuote.status, 'APPROVED');
 
     // 4. Create Order / Payment Session
-    const order = await createRazorpayOrder(quote.id, userId);
+    const order = await createPaymentOrder(quote.id, userId);
     assert(order.orderId, 'Order must have an ID');
     assert.strictEqual(order.amount, quote.totalPaise);
     assert.strictEqual(order.currency, 'INR');
@@ -89,7 +89,7 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
     });
 
     const validWebhookSig = crypto
-      .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
+      .createHmac('sha256', YOUPI_WEBHOOK_SECRET)
       .update(webhookPayload)
       .digest('hex');
 
@@ -137,7 +137,7 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
       serviceRequired: 'Verification',
     });
     await approveServiceQuote(quote.id, userId);
-    const order = await createRazorpayOrder(quote.id, userId);
+    const order = await createPaymentOrder(quote.id, userId);
 
     const tamperedPayload = JSON.stringify({
       id: `evt_tampered_${Date.now()}`,
@@ -154,7 +154,7 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
       },
     });
     const sig = crypto
-      .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
+      .createHmac('sha256', YOUPI_WEBHOOK_SECRET)
       .update(tamperedPayload)
       .digest('hex');
 
@@ -172,10 +172,10 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
       serviceRequired: 'Verification',
     });
     await approveServiceQuote(quote.id, userId);
-    const order = await createRazorpayOrder(quote.id, userId);
+    const order = await createPaymentOrder(quote.id, userId);
 
     const sign = (body: string) =>
-      crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(body).digest('hex');
+      crypto.createHmac('sha256', YOUPI_WEBHOOK_SECRET).update(body).digest('hex');
 
     const capturedPayload = JSON.stringify({
       id: `evt_cap_${crypto.randomUUID()}`,
@@ -220,10 +220,10 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
       serviceRequired: 'Verification',
     });
     await approveServiceQuote(quote.id, userId);
-    const order = await createRazorpayOrder(quote.id, userId);
+    const order = await createPaymentOrder(quote.id, userId);
     const sharedEventId = `evt_shared_${crypto.randomUUID()}`;
     const sign = (body: string) =>
-      crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(body).digest('hex');
+      crypto.createHmac('sha256', YOUPI_WEBHOOK_SECRET).update(body).digest('hex');
 
     const badBody = JSON.stringify({
       id: sharedEventId,
