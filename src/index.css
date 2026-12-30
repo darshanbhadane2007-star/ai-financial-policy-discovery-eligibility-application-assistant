@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import 'tailwindcss';
 @import "tw-animate-css";
@@ -41,15 +41,15 @@
   --color-line-strong: #047857;
   --color-ring: #0000ee;
 
-  --font-display: 'Roboto', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-display: 'Inter', 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', 'Roboto', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --radius: 0px;
+  --radius: 8px;
 
-  --shadow-card: none;
-  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.08);
-  --shadow-drawer: -4px 0 0 #059669;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-lift: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-drawer: -4px 0 24px rgba(15, 23, 42, 0.12);
 }
 
 html {
@@ -355,8 +355,8 @@ html[data-reduce-motion='true'] *::after {
 }
 
 @theme inline {
-  --font-heading: 'Roboto', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -414,23 +414,23 @@ html[data-reduce-motion='true'] *::after {
   --accent: #0000ee;
   --accent-foreground: #ffffff;
   --destructive: #b42318;
-  --border: #059669;
-  --input: #059669;
-  --ring: #0000ee;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #059669;
   --chart-1: #047857;
   --chart-2: #059669;
-  --chart-3: #0000ee;
+  --chart-3: #2563eb;
   --chart-4: #595959;
-  --chart-5: #000000;
-  --radius: 0px;
-  --sidebar: #f7f7f7;
-  --sidebar-foreground: #000000;
+  --chart-5: #0f172a;
+  --radius: 8px;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #09090b;
   --sidebar-primary: #047857;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ededed;
-  --sidebar-accent-foreground: #000000;
-  --sidebar-border: #059669;
-  --sidebar-ring: #0000ee;
+  --sidebar-accent: #f4f4f5;
+  --sidebar-accent-foreground: #09090b;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #059669;
 }
 
 .dark {
