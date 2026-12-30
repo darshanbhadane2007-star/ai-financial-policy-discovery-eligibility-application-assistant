@@ -286,7 +286,19 @@ export function Settings() {
                 />
               )}
 
-              {activeTab === 'billing' && <BillingPanel />}
+              {activeTab === 'billing' && (
+                <BillingPanel
+                  prefs={prefs}
+                  onToast={notify}
+                  onSaveUpiVpa={async (vpa) => {
+                    const next = { ...prefs, preferredUpiVpa: vpa };
+                    const updated = await saveUserPreferences(user, next);
+                    setPrefs(updated);
+                    setSavedPrefs(updated);
+                    notify(vpa ? 'Preferred UPI ID saved for YouPI.' : 'Preferred UPI ID removed.', 'pass');
+                  }}
+                />
+              )}
 
               {activeTab === 'support' && <SupportPanel user={user} onToast={notify} />}
             </>
