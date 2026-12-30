@@ -25,6 +25,8 @@ const quotesStore = new Map<string, ServiceQuote>();
 const paymentsStore = new Map<string, PaymentRecord>();
 const webhookEventsStore = new Set<string>();
 
+const isProdStrictDb = () => process.env.NODE_ENV === 'production';
+
 export const LEGAL_DISCLAIMER =
   'Service fee paid to SchemeGuide for application assistance. Government scheme approval is determined solely by the respective government department.';
 
@@ -116,7 +118,8 @@ export async function createCustomerApplication(params: {
       [quote.id, quote.applicationId, quote.userId, JSON.stringify(quote.items), quote.subtotalPaise, quote.taxPaise, quote.totalPaise, quote.currency, quote.status, quote.expiresAt, quote.createdAt]
     );
   } catch (err) {
-    console.warn('[DB] Fallback to in-memory store for application & quote:', (err as Error).message);
+    console.warn('[DB] createCustomerApplication error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: unable to persist application quote');
   }
 
   return { application, quote };
@@ -274,6 +277,7 @@ export async function approveServiceQuote(
     }
   } catch (err) {
     console.warn('[DB] approveServiceQuote error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: unable to approve quote');
   }
 
   return quote;
@@ -355,6 +359,7 @@ export async function createPaymentOrder(
     );
   } catch (err) {
     console.warn('[DB] createPaymentOrder error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: unable to persist payment order');
   }
 
   return {
@@ -501,6 +506,7 @@ export async function verifyPaymentSignature(params: {
     });
   } catch (err) {
     console.warn('[DB] verifyPaymentSignature transaction error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: unable to finalize payment');
   }
 
   return generateReceipt(payment, quote, app);
@@ -649,6 +655,7 @@ export async function processWebhook(
     });
   } catch (err) {
     console.warn('[DB] processWebhook persistence error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: webhook not persisted');
   }
 
   webhookEventsStore.add(eventId);
@@ -659,8 +666,55 @@ export async function processWebhook(
 }
 
 // ---------------------------------------------------------------------------
-// 5. History & Receipt Helpers
+// 5. History, Reconciliation & Receipt Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Expires stale CREATED/AUTHORIZED payments older than maxAgeMinutes.
+ * Safe to call repeatedly from a scheduled job or admin endpoint.
+ */
+export async function reconcilePendingPayments(
+  maxAgeMinutes = 30
+): Promise<{ expiredCount: number; cutoffIso: string }> {
+  const safeMinutes = Math.max(5, Math.min(24 * 60, Math.floor(maxAgeMinutes)));
+  const cutoffMs = Date.now() - safeMinutes * 60 * 1000;
+  const cutoffIso = new Date(cutoffMs).toISOString();
+  const nowIso = new Date().toISOString();
+  const reason = `Checkout expired after ${safeMinutes} minutes without confirmation`;
+
+  let expiredCount = 0;
+  const seen = new Set<string>();
+  for (const p of paymentsStore.values()) {
+    if (seen.has(p.id)) continue;
+    seen.add(p.id);
+    if (
+      (p.status === 'CREATED' || p.status === 'AUTHORIZED') &&
+      new Date(p.createdAt).getTime() <= cutoffMs
+    ) {
+      p.status = 'FAILED';
+      p.failureReason = reason;
+      p.updatedAt = nowIso;
+      expiredCount += 1;
+    }
+  }
+
+  try {
+    const res = await pool.query(
+      `UPDATE payments
+       SET status = 'FAILED', failure_reason = $1, updated_at = $2
+       WHERE status IN ('CREATED', 'AUTHORIZED') AND created_at <= $3`,
+      [reason, nowIso, cutoffIso]
+    );
+    if (typeof res.rowCount === 'number' && res.rowCount > expiredCount) {
+      expiredCount = res.rowCount;
+    }
+  } catch (err) {
+    console.warn('[DB] reconcilePendingPayments error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: unable to reconcile pending payments');
+  }
+
+  return { expiredCount, cutoffIso };
+}
 
 export async function getUserPaymentHistory(userId: string): Promise<{
   payments: PaymentRecord[];
@@ -718,7 +772,8 @@ export async function getUserPaymentHistory(userId: string): Promise<{
       })),
     };
   } catch (err) {
-    console.warn('[DB] getUserPaymentHistory fallback to memory:', (err as Error).message);
+    console.warn('[DB] getUserPaymentHistory error:', (err as Error).message);
+    if (isProdStrictDb()) throw new Error('Database unavailable: unable to load payment history');
   }
 
   return {
