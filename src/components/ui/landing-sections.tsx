@@ -118,7 +118,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
       </section>
 
       {/* Scheme Sector Spotlight (bespoke FLUX.1-schnell imagery + real indexed scheme names) */}
-      <section aria-label="Featured scheme sectors" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
+      <section id="sectors" aria-label="Featured scheme sectors" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
         <div className="grid gap-6 md:grid-cols-3">
           <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
             <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
