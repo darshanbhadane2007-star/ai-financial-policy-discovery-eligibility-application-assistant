@@ -86,7 +86,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
     # 3. State
     req_states = _as_list(crit.get("states"))
     if req_states:
-        if not profile.state:
+        if not (profile.state or "").strip():
             missing_info.append("state")
         elif profile.state.strip().lower() not in [s.strip().lower() for s in req_states]:
             _fail(f"State '{profile.state}' is not among eligible states: {', '.join(req_states)}")
@@ -96,7 +96,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
     # 4. Gender
     req_gender = crit.get("gender")
     if req_gender:
-        if not profile.gender:
+        if not (profile.gender or "").strip():
             missing_info.append("gender")
         elif profile.gender.strip().lower() != req_gender.strip().lower():
             _fail(f"Scheme is designated for {req_gender}")
@@ -106,7 +106,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
     # 5. Category (caste/social group)
     req_cats = _as_list(crit.get("category"))
     if req_cats:
-        if not profile.category:
+        if not (profile.category or "").strip():
             missing_info.append("category")
         elif profile.category.strip().upper() not in [c.strip().upper() for c in req_cats]:
             _fail(f"Category '{profile.category}' not eligible (requires: {', '.join(req_cats)})")
@@ -116,7 +116,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
     # 6. Occupation
     req_occ = crit.get("occupation")
     if req_occ:
-        if not profile.occupation:
+        if not (profile.occupation or "").strip():
             missing_info.append("occupation")
         else:
             p_occ = profile.occupation.strip().lower()
