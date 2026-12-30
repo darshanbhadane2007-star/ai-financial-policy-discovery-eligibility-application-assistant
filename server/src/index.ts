@@ -7,7 +7,7 @@ import { pool, closePool } from './db';
 
 import { getCase, listCases, getEvaluation, listReviews, makeJob, tickJob, currency } from './api';
 import { requireAuth } from './middleware/auth';
-import { paymentRouter, handleWebhookRoute } from './payments/payment.routes';
+import { paymentRouter, handleRazorpayWebhookRoute } from './payments/payment.routes';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -58,17 +58,18 @@ app.use(
   })
 );
 
-// Webhook route MUST receive raw body for HMAC cryptographic verification
-app.post(
-  '/api/v1/payments/webhook',
-  rateLimit('webhook', 120, 60_000),
-  express.raw({ type: 'application/json', limit: '1mb' }),
-  handleWebhookRoute
-);
+// Razorpay webhook MUST receive the unmodified raw Buffer body for X-Razorpay-Signature HMAC-SHA256
+const webhookLimiter = rateLimit('webhook', 120, 60_000);
+const rawWebhookBody = express.raw({ type: 'application/json', limit: '1mb' });
+app.post('/payments/razorpay/webhook', webhookLimiter, rawWebhookBody, handleRazorpayWebhookRoute);
+app.post('/api/v1/payments/razorpay/webhook', webhookLimiter, rawWebhookBody, handleRazorpayWebhookRoute);
 
 app.use(express.json({ limit: '256kb' }));
-app.use('/api/v1/payments', rateLimit('payments', 60, 60_000));
+const paymentsLimiter = rateLimit('payments', 60, 60_000);
+app.use('/payments', paymentsLimiter);
+app.use('/api/v1/payments', paymentsLimiter);
 app.use('/api/v1', paymentRouter);
+app.use('/', paymentRouter);
 
 // ---------------------------------------------------------------------------
 // Health check
