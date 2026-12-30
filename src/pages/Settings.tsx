@@ -23,7 +23,7 @@ import {
 } from '../components/settings/ServicePanels';
 import { useAuth } from '../lib/context/AuthContext';
 import { useLanguage } from '../lib/i18n';
-import { useNavigate } from '../lib/router';
+import { useNavigate, useSearch } from '../lib/router';
 import {
   applyVisualPreferences,
   defaultPreferences,
@@ -64,15 +64,22 @@ export function Settings() {
   const { user, session, signOut } = useAuth();
   const { setLang, t } = useLanguage();
   const navigate = useNavigate();
+  const search = useSearch();
   const push = useToast();
 
   const [activeTab, setActiveTab] = useState<TabId>(() => {
-    if (typeof window === 'undefined') return 'profile';
-    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    const tabParam = new URLSearchParams(search).get('tab');
     if (tabParam && TABS.some((item) => item.id === tabParam)) return tabParam as TabId;
-    if (window.location.hash.includes('type=recovery')) return 'security';
+    if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) return 'security';
     return 'profile';
   });
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(search).get('tab');
+    if (tabParam && TABS.some((item) => item.id === tabParam)) {
+      setActiveTab(tabParam as TabId);
+    }
+  }, [search]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
