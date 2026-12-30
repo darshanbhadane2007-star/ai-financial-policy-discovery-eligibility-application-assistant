@@ -22,6 +22,7 @@ import {
   SupportPanel,
 } from '../components/settings/ServicePanels';
 import { useAuth } from '../lib/context/AuthContext';
+import { useLanguage } from '../lib/i18n';
 import { useNavigate } from '../lib/router';
 import {
   applyVisualPreferences,
@@ -61,6 +62,7 @@ const TABS: { id: TabId; label: string; icon: typeof UserIcon }[] = [
 
 export function Settings() {
   const { user, session, signOut } = useAuth();
+  const { setLang, t } = useLanguage();
   const navigate = useNavigate();
   const push = useToast();
 
@@ -92,6 +94,7 @@ export function Settings() {
         setPrefs(prf);
         setSavedPrefs(prf);
         applyVisualPreferences(prf);
+        if (prf.updatedAt && prf.preferredLanguage) setLang(prf.preferredLanguage);
       })
       .catch((err) => {
         if (!mounted) return;
@@ -138,6 +141,7 @@ export function Settings() {
       const updated = await saveUserPreferences(user, prefs);
       setPrefs(updated);
       setSavedPrefs(updated);
+      setLang(updated.preferredLanguage);
       notify('Preferences saved.', 'pass');
     } catch (err) {
       notify((err as Error).message || 'Could not save preferences.', 'fail');
@@ -150,9 +154,9 @@ export function Settings() {
     <div className="fp-fade-in space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title="Settings & Account"
-          subtitle="Manage your profile, security controls, alerts, accessibility preferences, privacy, and service fee receipts."
-          breadcrumbs={[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Settings' }]}
+          title={t.settings.title}
+          subtitle={t.settings.subtitle}
+          breadcrumbs={[{ label: t.shell.dashboard, to: '/dashboard' }, { label: t.shell.settings }]}
         />
         <span
           className={cx(
@@ -162,7 +166,7 @@ export function Settings() {
               : 'border-review/40 bg-review-050 text-review',
           )}
         >
-          {syncedToSupabase ? 'Synced with Supabase RLS' : 'Local browser storage mode'}
+          {syncedToSupabase ? t.settings.synced : t.settings.localMode}
         </span>
       </div>
 
@@ -178,7 +182,7 @@ export function Settings() {
           aria-label="Settings sections"
           className="flex gap-1.5 overflow-x-auto pb-1 lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-visible lg:pb-0"
         >
-          {TABS.map(({ id, label, icon: Icon }) => {
+          {TABS.map(({ id, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -194,7 +198,7 @@ export function Settings() {
                 )}
               >
                 <Icon className={cx('h-4 w-4 shrink-0', active ? 'text-brand' : 'text-faint')} aria-hidden="true" />
-                <span className="whitespace-nowrap">{label}</span>
+                <span className="whitespace-nowrap">{t.settings.tabs[id]}</span>
               </button>
             );
           })}
