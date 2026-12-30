@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
   Bookmark,
@@ -31,18 +32,72 @@ import {
   type UserApplication,
 } from '../lib/saasApi';
 import { cx, Skeleton } from '../components/ui';
-import { PageHeader } from '../components/layout/AppShell';
+
+const HERO_SLIDES = [
+  {
+    src: '/hero/schemeguide-hero-4k.webp',
+    alt: 'Diverse Indian citizens discovering government schemes with SchemeGuide',
+    label: 'All-India Citizens · Central & State Benefits',
+  },
+  {
+    src: '/hero/slide-2-agriculture-4k.webp',
+    alt: 'Indian farmers reviewing PM-KISAN and crop insurance schemes',
+    label: 'Agriculture & Rural · PM-KISAN & Subsidies',
+  },
+  {
+    src: '/hero/slide-3-msme-4k.webp',
+    alt: 'Indian entrepreneurs and artisans exploring MSME and Mudra schemes',
+    label: 'Business & MSME · Mudra & Vishwakarma',
+  },
+  {
+    src: '/hero/slide-4-farmer-4k.webp',
+    alt: 'Farmer smiling in green irrigated crop field at sunrise',
+    label: 'Kisan Welfare · Irrigation & Crop Cover',
+  },
+];
+
+const FEATURED_SECTORS = [
+  {
+    sector: 'Agriculture & Rural',
+    title: 'Agriculture & Rural',
+    subtitle: 'Crop insurance & income support',
+    image: '/hero/sector-agriculture.jpg',
+    alt: 'Indian farmer inspecting crops beside drip irrigation',
+  },
+  {
+    sector: 'Education & Learning',
+    title: 'Education & Learning',
+    subtitle: 'Scholarships & fellowships',
+    image: '/hero/sector-education.jpg',
+    alt: 'Indian students studying with notebooks and laptop in a bright library',
+  },
+  {
+    sector: 'Business & Entrepreneurship',
+    title: 'Business & MSME',
+    subtitle: 'Micro-credit & startup subsidies',
+    image: '/hero/sector-business.jpg',
+    alt: 'Indian entrepreneur in a sunlit craft and woodworking workshop',
+  },
+];
 
 export function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [slideIdx, setSlideIdx] = useState(0);
   const [breakdown, setBreakdown] = useState<CatalogBreakdown | null>(null);
   const [assessments, setAssessments] = useState<AssessmentSnapshot[]>([]);
   const [saved, setSaved] = useState<SavedScheme[]>([]);
   const [applications, setApplications] = useState<UserApplication[]>([]);
   const [topNational, setTopNational] = useState<CatalogScheme[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>(loadCompareIds);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -76,12 +131,14 @@ export function Dashboard() {
 
   const latest = assessments[0] ?? null;
   const savedSet = new Set(saved.map((s) => s.scheme_id));
+  const sectorCountOf = (label: string) =>
+    breakdown?.sectors.find((s) => s.label === label)?.count;
 
   const kpis = [
     {
       label: 'Indexed schemes',
       value: breakdown ? breakdown.total_schemes.toLocaleString('en-IN') : '—',
-      sub: breakdown ? `${breakdown.national_count} national · ${breakdown.state_count.toLocaleString('en-IN')} state` : 'Live catalog',
+      sub: breakdown ? `${breakdown.national_count} nat · ${breakdown.state_count.toLocaleString('en-IN')} state` : 'Live catalog',
       icon: Layers,
       tone: 'neutral',
     },
@@ -135,13 +192,12 @@ export function Dashboard() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-16 w-80" />
+        <Skeleton className="h-72 w-full" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24" />)}
         </div>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Skeleton className="h-64 lg:col-span-2" />
-          <Skeleton className="h-64" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-56" />)}
         </div>
       </div>
     );
@@ -152,27 +208,55 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={`Welcome back, ${firstName}`}
-        subtitle="Discover central and state government schemes, evaluate deterministic eligibility rules, and track every application in one workspace."
-        actions={
-          <>
-            <Link
-              to="/discover"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 text-xs font-medium text-foreground transition hover:bg-secondary"
-            >
-              <Compass className="h-3.5 w-3.5" /> Browse Schemes
-            </Link>
+      {/* Split Hero: Crisp unobstructed 16:9 4K photo on right, zero white-wash hiding the image */}
+      <section className="grid items-stretch gap-6 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-card)] lg:grid-cols-12">
+        <div className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-5">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {breakdown ? `${breakdown.total_schemes.toLocaleString('en-IN')} Central & State Schemes` : 'Evidence-Backed Discovery'}
+          </span>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Welcome back, {firstName}
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+            Discover Indian government schemes across all states, verify eligibility with deterministic rules, and prepare official applications cleanly.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
             <button
               type="button"
               onClick={() => navigate('/eligibility')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-800"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800"
             >
-              <ShieldCheck className="h-3.5 w-3.5" /> New Assessment
+              <ShieldCheck className="h-4 w-4" /> New Assessment
             </button>
-          </>
-        }
-      />
+            <Link
+              to="/discover"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/80 bg-background px-4 text-xs font-semibold text-foreground transition hover:bg-secondary"
+            >
+              <Compass className="h-4 w-4" /> Browse Schemes
+            </Link>
+          </div>
+        </div>
+
+        {/* Unobstructed full-clarity 4K showcase frame */}
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100 lg:col-span-7 lg:aspect-auto lg:min-h-[300px]">
+          <AnimatePresence mode="popLayout">
+            <motion.img
+              key={HERO_SLIDES[slideIdx].src}
+              src={HERO_SLIDES[slideIdx].src}
+              alt={HERO_SLIDES[slideIdx].alt}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.9, ease: 'easeInOut' }}
+              className="absolute inset-0 h-full w-full object-cover object-center motion-reduce:transition-none"
+            />
+          </AnimatePresence>
+          <div className="absolute bottom-3 left-3 z-10 rounded-full bg-black/65 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+            {HERO_SLIDES[slideIdx].label}
+          </div>
+        </div>
+      </section>
 
       {/* Real KPI cards */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="Dashboard metrics">
@@ -185,9 +269,9 @@ export function Dashboard() {
                 <IconComp
                   className={cx(
                     'h-4 w-4 shrink-0',
-                    k.tone === 'pass' && 'text-emerald-600 dark:text-emerald-400',
-                    k.tone === 'review' && 'text-amber-600 dark:text-amber-400',
-                    k.tone === 'fail' && 'text-red-600 dark:text-red-400',
+                    k.tone === 'pass' && 'text-emerald-600',
+                    k.tone === 'review' && 'text-amber-600',
+                    k.tone === 'fail' && 'text-red-600',
                     k.tone === 'neutral' && 'text-muted-foreground'
                   )}
                 />
@@ -199,9 +283,49 @@ export function Dashboard() {
         })}
       </section>
 
+      {/* Featured Sector Showcase — sharp full-width 16:9 photos */}
+      <section aria-label="Featured welfare sectors">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-foreground">Explore priority sectors</h2>
+          <Link to="/discover" className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline">
+            View all sectors <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {FEATURED_SECTORS.map((card) => {
+            const cnt = sectorCountOf(card.sector);
+            return (
+              <Link
+                key={card.sector}
+                to={`/discover?sector=${encodeURIComponent(card.sector)}`}
+                className="group overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)] transition hover:border-emerald-600/50 hover:shadow-[var(--shadow-lift)]"
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-100">
+                  <img
+                    src={card.image}
+                    alt={card.alt}
+                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="flex items-start justify-between gap-2 p-4">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-foreground">{card.title}</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{card.subtitle}</p>
+                  </div>
+                  {typeof cnt === 'number' && (
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      {cnt.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Analytics Row */}
       <section className="grid gap-6 lg:grid-cols-3">
-        {/* Sector distribution (live PostgreSQL aggregate) */}
         <div className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)] lg:col-span-2">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -210,7 +334,7 @@ export function Dashboard() {
                 Live counts across {breakdown?.total_schemes.toLocaleString('en-IN') ?? 0} indexed records ({breakdown?.with_official_link.toLocaleString('en-IN') ?? 0} with official portal links).
               </p>
             </div>
-            <Link to="/discover" className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-300">
+            <Link to="/discover" className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline">
               Explore all <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -223,12 +347,10 @@ export function Dashboard() {
                 className="group block w-full text-left"
               >
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium text-foreground group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
-                    {s.label}
-                  </span>
+                  <span className="font-medium text-foreground group-hover:text-emerald-700">{s.label}</span>
                   <span className="font-mono text-[11px] text-muted-foreground">{s.count.toLocaleString('en-IN')}</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200/80">
                   <div
                     className="h-full rounded-full bg-emerald-600 transition-all duration-300 group-hover:bg-emerald-500"
                     style={{ width: `${Math.max(3, Math.round((s.count / maxSector) * 100))}%` }}
@@ -239,7 +361,6 @@ export function Dashboard() {
           </div>
         </div>
 
-        {/* Eligibility breakdown (real latest assessment) */}
         <div className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]">
           <h2 className="text-sm font-semibold text-foreground">Eligibility breakdown</h2>
           <p className="text-xs text-muted-foreground">
@@ -263,7 +384,7 @@ export function Dashboard() {
             </div>
           ) : (
             <div className="mt-4 space-y-4">
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800" role="img" aria-label={`Eligible ${latest.eligible_count}, Needs review ${latest.review_count}, Not eligible ${latest.not_eligible_count}`}>
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-zinc-200/80" role="img" aria-label={`Eligible ${latest.eligible_count}, Needs review ${latest.review_count}, Not eligible ${latest.not_eligible_count}`}>
                 <div className="bg-emerald-600" style={{ width: `${(latest.eligible_count / evalTotal) * 100}%` }} />
                 <div className="bg-amber-500" style={{ width: `${(latest.review_count / evalTotal) * 100}%` }} />
                 <div className="bg-red-500" style={{ width: `${(latest.not_eligible_count / evalTotal) * 100}%` }} />
@@ -285,7 +406,6 @@ export function Dashboard() {
                 </div>
               ))}
 
-              {/* Real assessment history bar chart */}
               {assessments.length > 1 && (
                 <div className="border-t border-border/50 pt-4">
                   <p className="mb-2 text-[11px] font-medium text-muted-foreground">
@@ -325,7 +445,7 @@ export function Dashboard() {
                   : 'Complete an assessment for personalized deterministic matching.'}
               </p>
             </div>
-            <Link to={latest ? '/eligibility' : '/discover'} className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-300">
+            <Link to={latest ? '/eligibility' : '/discover'} className="text-xs font-medium text-emerald-700 hover:underline">
               View all
             </Link>
           </div>
@@ -342,9 +462,9 @@ export function Dashboard() {
                           <p className="truncate text-sm font-medium text-foreground">{m.scheme_name}</p>
                           <span className={cx(
                             'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
-                            m.status === 'eligible' && 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-                            m.status === 'unknown' && 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-                            m.status === 'not_eligible' && 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                            m.status === 'eligible' && 'bg-emerald-50 text-emerald-700',
+                            m.status === 'unknown' && 'bg-amber-50 text-amber-700',
+                            m.status === 'not_eligible' && 'bg-red-50 text-red-700'
                           )}>
                             {m.status === 'unknown' ? 'Needs review' : m.status.replace('_', ' ')}
                           </span>
@@ -357,14 +477,14 @@ export function Dashboard() {
                         <button
                           type="button"
                           onClick={() => handleToggleSave(m.scheme_id, m.scheme_name)}
-                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isSaved ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'border-border/60 text-foreground hover:bg-secondary')}
+                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isSaved ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-border/60 text-foreground hover:bg-secondary')}
                         >
                           {isSaved ? 'Saved' : 'Save'}
                         </button>
                         <button
                           type="button"
                           onClick={() => toggleCompareId(m.scheme_id)}
-                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isCompared ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'border-border/60 text-foreground hover:bg-secondary')}
+                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isCompared ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-border/60 text-foreground hover:bg-secondary')}
                         >
                           {isCompared ? 'Comparing' : 'Compare'}
                         </button>
@@ -394,14 +514,14 @@ export function Dashboard() {
                         <button
                           type="button"
                           onClick={() => handleToggleSave(s.scheme_id, s.name)}
-                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isSaved ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'border-border/60 text-foreground hover:bg-secondary')}
+                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isSaved ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-border/60 text-foreground hover:bg-secondary')}
                         >
                           {isSaved ? 'Saved' : 'Save'}
                         </button>
                         <button
                           type="button"
                           onClick={() => toggleCompareId(s.scheme_id)}
-                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isCompared ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'border-border/60 text-foreground hover:bg-secondary')}
+                          className={cx('rounded-md border px-2 py-1 text-[11px] font-medium transition', isCompared ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-border/60 text-foreground hover:bg-secondary')}
                         >
                           {isCompared ? 'Comparing' : 'Compare'}
                         </button>
@@ -424,7 +544,6 @@ export function Dashboard() {
         </div>
 
         <div className="space-y-6">
-          {/* Quick Actions */}
           <div className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]">
             <h2 className="mb-3 text-sm font-semibold text-foreground">Quick actions</h2>
             <div className="grid grid-cols-2 gap-2.5">
@@ -441,7 +560,7 @@ export function Dashboard() {
                     to={a.to}
                     className="flex flex-col gap-2 rounded-lg border border-border/60 bg-background p-3 text-xs font-medium text-foreground transition hover:border-emerald-600/50 hover:bg-secondary/50"
                   >
-                    <I className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <I className="h-4 w-4 text-emerald-600" />
                     <span>{a.label}</span>
                   </Link>
                 );
@@ -449,7 +568,6 @@ export function Dashboard() {
             </div>
           </div>
 
-          {/* Recent Activity */}
           <div className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]">
             <h2 className="mb-3 text-sm font-semibold text-foreground">Recent activity</h2>
             {assessments.length === 0 && applications.length === 0 && saved.length === 0 ? (
