@@ -66,7 +66,13 @@ export function Settings() {
   const navigate = useNavigate();
   const push = useToast();
 
-  const [activeTab, setActiveTab] = useState<TabId>('profile');
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    if (typeof window === 'undefined') return 'profile';
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam && TABS.some((item) => item.id === tabParam)) return tabParam as TabId;
+    if (window.location.hash.includes('type=recovery')) return 'security';
+    return 'profile';
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
