@@ -44,7 +44,7 @@ const HERO_SLIDES = [
   },
 ] as const;
 
-const SLIDE_INTERVAL_MS = 2000;
+const SLIDE_INTERVAL_MS = 4000;
 
 const COPY = {
   en: {
@@ -220,7 +220,7 @@ export function HeroSection({
           className="pointer-events-none absolute -bottom-24 left-[8%] z-0 h-64 w-64 rounded-full bg-[#f59e0b] opacity-15 blur-[100px]"
         />
 
-        {/* Desktop full-bleed 4K 4-image crossfade slideshow (always 2s interval) */}
+        {/* Desktop full-bleed 4K 4-image smooth crossfade slideshow (4s interval) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 hidden lg:block">
           {HERO_SLIDES.map((slide, idx) => (
             <img
@@ -229,8 +229,8 @@ export function HeroSection({
               alt=""
               fetchPriority={idx === 0 ? 'high' : 'auto'}
               decoding={idx === 0 ? 'sync' : 'async'}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${slide.desktopPos} ${
-                idx === slideIdx ? 'opacity-100' : 'opacity-0'
+              className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-[1200ms] ease-in-out motion-reduce:transition-none ${slide.desktopPos} ${
+                idx === slideIdx ? 'scale-100 opacity-100' : 'scale-[1.03] opacity-0'
               }`}
             />
           ))}
@@ -253,8 +253,8 @@ export function HeroSection({
               alt={idx === slideIdx ? slide.alt : ''}
               fetchPriority={idx === 0 ? 'high' : 'auto'}
               decoding={idx === 0 ? 'sync' : 'async'}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out motion-reduce:transition-none ${slide.mobilePos} ${
-                idx === slideIdx ? 'opacity-100' : 'opacity-0'
+              className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-[1200ms] ease-in-out motion-reduce:transition-none ${slide.mobilePos} ${
+                idx === slideIdx ? 'scale-100 opacity-100' : 'scale-[1.03] opacity-0'
               }`}
             />
           ))}
@@ -292,7 +292,7 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* Desktop slide indicator dots + live counter */}
+        {/* Desktop slide indicator dots (no slide number) */}
         <div
           aria-label="Hero slideshow controls"
           className="absolute bottom-4 right-6 z-20 hidden items-center gap-2 rounded-full border border-white/70 bg-white/75 px-3 py-1.5 shadow-sm backdrop-blur-md lg:flex"
@@ -309,9 +309,6 @@ export function HeroSection({
               }`}
             />
           ))}
-          <span className="ml-1 font-mono text-[11px] font-semibold text-[#0B1F33]">
-            {slideIdx + 1}/{HERO_SLIDES.length}
-          </span>
         </div>
 
         {/* Foreground Content Grid */}
