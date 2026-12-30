@@ -21,6 +21,7 @@ import {
   type UserProfileRecord,
   validateProfile,
 } from '../../lib/settingsApi';
+import { LANG_OPTIONS, hasFullTranslationPack } from '../../lib/i18n';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
 const INPUT_CLS =
@@ -605,10 +606,11 @@ export function PreferencesPanel({
             onChange={(e) => onChange({ ...prefs, preferredLanguage: e.target.value as PreferredLanguage })}
             className={INPUT_CLS}
           >
-            <option value="en">English</option>
-            <option value="hi">हिन्दी (Hindi)</option>
-            <option value="mr">मराठी (Marathi)</option>
-            <option value="ta">தமிழ் (Tamil)</option>
+            {LANG_OPTIONS.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.native} ({opt.label}){hasFullTranslationPack(opt.code) ? '' : ' — region tag'}
+              </option>
+            ))}
           </select>
         </div>
 
