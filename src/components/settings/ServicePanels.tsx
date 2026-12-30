@@ -6,19 +6,23 @@ import {
   FileText,
   LifeBuoy,
   Lock,
+  QrCode,
   Receipt,
   Search,
   Shield,
   X,
 } from 'lucide-react';
 import { Badge, Button, Card, Skeleton } from '../ui';
+import { ServicePaymentModal } from '../payment/ServicePaymentModal';
 import { formatPaiseToInr, getPaymentHistory } from '../../lib/paymentApi';
 import {
   createSupportTicket,
   exportUserDataJson,
   fetchSupportTickets,
+  validateUpiVpa,
   type SupportTicketRecord,
   type TicketType,
+  type UserPreferencesRecord,
 } from '../../lib/settingsApi';
 import type { CustomerApplication, PaymentRecord, ServiceQuote } from '../../lib/types';
 
@@ -144,41 +148,69 @@ export function PrivacyPanel({
   );
 }
 
-// ─── F. Payment & Billing Preferences (Service-Based, NO Subscriptions) ───
-export function BillingPanel() {
+// ─── F. Payment & Billing Preferences (YouPI / UPI Service Fees Only) ─────
+export function BillingPanel({
+  prefs,
+  onSaveUpiVpa,
+  onToast,
+}: {
+  prefs: UserPreferencesRecord;
+  onSaveUpiVpa: (vpa: string) => Promise<void>;
+  onToast: (msg: string, tone?: 'pass' | 'fail') => void;
+}) {
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [applications, setApplications] = useState<CustomerApplication[]>([]);
   const [quotes, setQuotes] = useState<ServiceQuote[]>([]);
+  const [upiDraft, setUpiDraft] = useState(prefs.preferredUpiVpa || '');
+  const [upiError, setUpiError] = useState<string | null>(null);
+  const [savingVpa, setSavingVpa] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
-    getPaymentHistory()
+    setUpiDraft(prefs.preferredUpiVpa || '');
+  }, [prefs.preferredUpiVpa]);
+
+  const loadHistory = () => {
+    setLoading(true);
+    return getPaymentHistory()
       .then((res) => {
-        if (mounted) {
-          setPayments(res.payments);
-          setApplications(res.applications);
-          setQuotes(res.quotes);
-        }
+        setPayments(res.payments);
+        setApplications(res.applications);
+        setQuotes(res.quotes);
       })
       .catch(() => {})
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadHistory();
   }, []);
+
+  const handleSaveVpa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const err = validateUpiVpa(upiDraft);
+    setUpiError(err);
+    if (err) return;
+    setSavingVpa(true);
+    try {
+      await onSaveUpiVpa(upiDraft.trim());
+    } finally {
+      setSavingVpa(false);
+    }
+  };
 
   const downloadReceipt = (p: PaymentRecord) => {
     const app = applications.find((a) => a.id === p.applicationId);
     const quote = quotes.find((q) => q.id === p.quoteId);
     const lines = [
-      'SchemeGuide — Service Fee Payment Receipt',
-      '==========================================',
+      'SchemeGuide — YouPI (UPI) Service Fee Receipt',
+      '=============================================',
       `Payment ID:       ${p.id}`,
-      `Order Reference:  ${p.razorpayOrderId}`,
-      `Gateway Ref ID:   ${p.youpiPaymentId || p.razorpayPaymentId || 'Pending'}`,
+      `Order Reference:  ${p.razorpayOrderId || p.id}`,
+      `YouPI Payment ID: ${p.youpiPaymentId || p.razorpayPaymentId || 'Pending'}`,
+      `UPI UTR:          ${p.utr || 'Pending'}`,
+      `Payment Gateway:  YouPI (UPI)`,
       `Scheme ID:        ${app?.schemeId || 'N/A'}`,
       `Status:           ${p.status}`,
       `Amount Paid:      ${formatPaiseToInr(p.amountPaise)}`,
@@ -186,14 +218,14 @@ export function BillingPanel() {
       '',
       ...(quote?.items.map((it) => `- ${it.description}: ${formatPaiseToInr(it.amountPaise)}`) || []),
       '',
-      'Note: Service fee paid to SchemeGuide for application assistance.',
+      'Note: Service fee paid to SchemeGuide via YouPI (UPI) for application assistance.',
       'Government scheme approval is decided solely by the official authority.',
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `schemeguide-receipt-${p.id}.txt`;
+    a.download = `schemeguide-youpi-receipt-${p.id}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -201,59 +233,138 @@ export function BillingPanel() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-lg font-semibold text-ink">Payment &amp; Billing</h2>
+        <h2 className="font-display text-lg font-semibold text-ink">Payment &amp; Billing (YouPI / UPI)</h2>
         <p className="mt-1 text-sm text-muted">
-          SchemeGuide uses a transparent <strong>per-application service fee</strong> model — no subscriptions, memberships, or recurring charges.
+          SchemeGuide uses a transparent <strong>per-application service fee</strong> model powered by <strong>YouPI (UPI)</strong> — no subscriptions, memberships, or recurring charges.
         </p>
       </div>
 
-      <div className="rounded-[8px] border border-brand/30 bg-brand-050/60 p-4 text-xs leading-relaxed text-ink-700">
-        Scheme discovery, eligibility checks, and official document checklists are always free. Fees appear here only if you request and approve paid application-preparation assistance. Gateway references reflect the live payment provider configured for your account (YouPI / UPI or legacy Razorpay order IDs).
-      </div>
+      {/* YouPI Gateway Preferences Card */}
+      <form onSubmit={handleSaveVpa} className="space-y-4 rounded-[8px] border border-brand/30 bg-brand-050/40 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <QrCode className="h-4 w-4 text-brand" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-ink">YouPI (UPI) Payment Gateway</h3>
+          </div>
+          <Badge tone="pass">Active · UPI Only</Badge>
+        </div>
+        <p className="text-xs leading-relaxed text-ink-700">
+          Payments use instant UPI intent on mobile, QR code on desktop, and server-side UTR verification. Scheme discovery, eligibility checks, and checklists are always free.
+        </p>
 
-      {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="space-y-1">
+            <label htmlFor="billing-upi-vpa" className="block text-xs font-semibold text-ink-700">
+              Preferred UPI ID (VPA)
+            </label>
+            <input
+              id="billing-upi-vpa"
+              type="text"
+              value={upiDraft}
+              onChange={(e) => {
+                setUpiDraft(e.target.value);
+                if (upiError) setUpiError(null);
+              }}
+              placeholder="yourname@okaxis or 9876543210@ybl"
+              className={INPUT_CLS}
+            />
+            {upiError && <p className="text-xs text-fail">{upiError}</p>}
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={savingVpa || upiDraft.trim() === (prefs.preferredUpiVpa || '')}>
+              {savingVpa ? 'Saving…' : 'Save UPI ID'}
+            </Button>
+            {prefs.preferredUpiVpa && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={savingVpa}
+                onClick={async () => {
+                  setSavingVpa(true);
+                  try {
+                    setUpiDraft('');
+                    await onSaveUpiVpa('');
+                  } finally {
+                    setSavingVpa(false);
+                  }
+                }}
+              >
+                Remove
+              </Button>
+            )}
+          </div>
         </div>
-      ) : payments.length === 0 ? (
-        <div className="rounded-[8px] border border-line/40 bg-surface p-8 text-center">
-          <Receipt className="mx-auto h-8 w-8 text-faint" aria-hidden="true" />
-          <p className="mt-2 text-sm font-semibold text-ink">No service payments yet</p>
-          <p className="mt-1 text-xs text-muted">When you approve an application assistance quote, transaction references and receipts will appear here.</p>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand/20 pt-3">
+          <p className="text-[11px] text-muted">Need paid filing or verification assistance for a scheme?</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setShowCheckout(true)}>
+            <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> Pay via YouPI (UPI)
+          </Button>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {payments.map((p) => {
-            const app = applications.find((a) => a.id === p.applicationId);
-            return (
-              <div key={p.id} className="rounded-[8px] border border-line/40 bg-surface p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-ink">{app?.schemeId || 'Application Assistance'}</span>
-                      <Badge tone={p.status === 'CAPTURED' ? 'pass' : p.status === 'FAILED' ? 'fail' : 'neutral'}>
-                        {p.status}
-                      </Badge>
+      </form>
+
+      {/* Transaction history */}
+      <div>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Service Payment History</h3>
+        {loading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </div>
+        ) : payments.length === 0 ? (
+          <div className="rounded-[8px] border border-line/40 bg-surface p-8 text-center">
+            <Receipt className="mx-auto h-8 w-8 text-faint" aria-hidden="true" />
+            <p className="mt-2 text-sm font-semibold text-ink">No YouPI payments yet</p>
+            <p className="mt-1 text-xs text-muted">When you approve an application assistance quote and pay via YouPI (UPI), transaction references and receipts will appear here.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {payments.map((p) => {
+              const app = applications.find((a) => a.id === p.applicationId);
+              return (
+                <div key={p.id} className="rounded-[8px] border border-line/40 bg-surface p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-ink">{app?.schemeId || 'Application Assistance'}</span>
+                        <Badge tone={p.status === 'CAPTURED' ? 'pass' : p.status === 'FAILED' ? 'fail' : 'neutral'}>
+                          {p.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-muted">
+                        Order: {p.razorpayOrderId || p.id} · YouPI Ref: {p.youpiPaymentId || p.razorpayPaymentId || 'Pending'}
+                        {p.utr ? ` · UTR: ${p.utr}` : ''}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        Via YouPI (UPI) · {p.capturedAt ? new Date(p.capturedAt).toLocaleString() : 'Awaiting confirmation'}
+                      </p>
                     </div>
-                    <p className="mt-1 font-mono text-[11px] text-muted">
-                      Order: {p.razorpayOrderId} · Ref: {p.youpiPaymentId || p.razorpayPaymentId || 'Pending'}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {p.capturedAt ? new Date(p.capturedAt).toLocaleString() : 'Awaiting confirmation'}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm font-bold text-ink">{formatPaiseToInr(p.amountPaise)}</span>
-                    <Button variant="secondary" size="sm" onClick={() => downloadReceipt(p)}>
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" /> Receipt
-                    </Button>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-sm font-bold text-ink">{formatPaiseToInr(p.amountPaise)}</span>
+                      <Button variant="secondary" size="sm" onClick={() => downloadReceipt(p)}>
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" /> Receipt
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {showCheckout && (
+        <ServicePaymentModal
+          schemeId="application-assistance"
+          schemeName="General Scheme Application Assistance"
+          onClose={() => setShowCheckout(false)}
+          onSuccess={(receipt) => {
+            onToast(`YouPI payment confirmed (${receipt.paymentId}).`, 'pass');
+            setShowCheckout(false);
+            loadHistory();
+          }}
+        />
       )}
     </div>
   );
