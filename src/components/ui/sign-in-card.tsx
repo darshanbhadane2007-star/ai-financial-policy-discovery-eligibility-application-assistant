@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
-import { Mail, Lock, Eye, EyeClosed, ArrowRight, CheckCircle2, ChevronDown, X } from 'lucide-react';
-import { Link, useNavigate } from '../../lib/router';
+import { ArrowRight, X, Mail, Lock, Eye, EyeClosed } from 'lucide-react';
+import { useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import { GOOGLE_CLIENT_ID } from '../../lib/supabase';
-import { EligibilityPreviewCard } from './eligibility-preview';
+import { HeroSection } from './hero-section';
 import { LandingSections } from './landing-sections';
 import { cx } from './index';
 
@@ -189,9 +189,9 @@ export function SignInCard() {
     };
   }, [isModalOpen, signInWithGoogleCredential, navigate]);
 
-  const handlePrimaryAction = () => {
+  const handlePrimaryAction = (query?: string) => {
     if (user && !loading) {
-      navigate('/dashboard');
+      navigate(query ? `/dashboard?q=${encodeURIComponent(query)}` : '/dashboard');
     } else {
       setIsModalOpen(true);
     }
@@ -199,124 +199,12 @@ export function SignInCard() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white text-black">
-      {/* Sticky Civic Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#059669]/25 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5">
-            <img src="/logo.svg" alt="SchemeGuide Logo" className="h-9 w-9 object-contain" />
-            <span className="font-display text-lg font-bold tracking-tight text-black">SchemeGuide</span>
-          </Link>
-
-          <nav aria-label="Primary landing navigation" className="hidden items-center gap-7 text-sm font-medium text-[#1f2937] md:flex">
-            <a href="#how-it-works" className="transition hover:text-[#047857]">How it works</a>
-            <a href="#categories" className="transition hover:text-[#047857]">Categories</a>
-            <a href="#trust" className="transition hover:text-[#047857]">Transparency</a>
-            <a href="#faq" className="transition hover:text-[#047857]">FAQ</a>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            {user && !loading ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => navigate('/dashboard')}
-                  className="bg-[#047857] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#065f46]"
-                >
-                  Dashboard
-                </button>
-                <button
-                  type="button"
-                  onClick={() => signOut()}
-                  className="px-2 py-2 text-sm font-semibold text-[#1f2937] transition hover:text-[#047857]"
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="px-3 py-2 text-sm font-semibold text-[#1f2937] transition hover:text-[#047857]"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="bg-[#047857] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#065f46]"
-                >
-                  Sign up
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Editorial Split-Column Hero */}
-      <section className="relative border-b border-[#059669] bg-white">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.35]"
-          style={{
-            backgroundImage: 'radial-gradient(#059669 0.75px, transparent 0.75px)',
-            backgroundSize: '28px 28px',
-          }}
-        />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-14 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-20">
-          {/* Left Copy Column */}
-          <div className="lg:col-span-6">
-            <p className="inline-flex items-center gap-2 border border-[#059669] bg-[#ecfdf5] px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-[#065f46]">
-              4,695 Indian government schemes indexed
-            </p>
-            <h1 className="mt-5 font-display text-4xl font-bold tracking-tight text-black sm:text-5xl">
-              Discover schemes you actually qualify for.
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#595959] sm:text-lg">
-              SchemeGuide pairs fast policy search with transparent, rule-based eligibility checks—so citizens see required documents, matching benefits, and official portal steps before applying.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handlePrimaryAction}
-                className="inline-flex items-center gap-2 border border-[#047857] bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#065f46]"
-              >
-                {user && !loading ? 'Go to dashboard' : 'Get started — Sign in'}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <a
-                href="#how-it-works"
-                className="inline-flex items-center gap-2 border border-[#059669] bg-white px-6 py-3 text-sm font-semibold text-[#065f46] transition hover:bg-[#ecfdf5]"
-              >
-                How it works
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
-              </a>
-            </div>
-
-            <ul className="mt-9 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#ededed] pt-5 text-xs font-medium text-[#595959]">
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#047857]" aria-hidden="true" />
-                <span>Deterministic rules engine</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#047857]" aria-hidden="true" />
-                <span>Official portal checklists</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#047857]" aria-hidden="true" />
-                <span>Free citizen discovery</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Right Interactive Eligibility Preview (clean, non-overlapping) */}
-          <div className="lg:col-span-6">
-            <EligibilityPreviewCard onStart={handlePrimaryAction} />
-          </div>
-        </div>
-      </section>
+      <HeroSection
+        isSignedIn={Boolean(user && !loading)}
+        onSignIn={() => setIsModalOpen(true)}
+        onSignOut={() => signOut()}
+        onCheckEligibility={handlePrimaryAction}
+      />
 
       {/* Vertical scrollable details */}
       <main>
