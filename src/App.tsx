@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react';
 import { RouterProvider, Routes, useNavigate } from './lib/router';
 import { AuthProvider, useAuth } from './lib/context/AuthContext';
 import { CaseProvider } from './lib/context/CaseContext';
@@ -77,6 +78,7 @@ export default function App() {
           </CaseProvider>
         </AuthProvider>
       </ToastProvider>
+      <Analytics />
     </RouterProvider>
   );
 }
