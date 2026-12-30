@@ -242,4 +242,50 @@ describe('Payment Service Fee and Sandbox Lifecycle', () => {
     const retryRes = await processWebhook(goodBody, sign(goodBody));
     assert.strictEqual(retryRes.processed, true);
   });
+
+  it('protects reconcile endpoint with RECONCILE_SECRET and fails closed on DB error in prod', async () => {
+    const request = (await import('supertest')).default;
+    const { app } = await import('../../index');
+
+    const prevSecret = process.env.RECONCILE_SECRET;
+    delete process.env.RECONCILE_SECRET;
+    const unconfigured = await request(app).post('/api/v1/payments/reconcile').send({});
+    assert.strictEqual(unconfigured.status, 503);
+
+    process.env.RECONCILE_SECRET = 'test-reconcile-secret-value';
+    try {
+      const bad = await request(app)
+        .post('/api/v1/payments/reconcile')
+        .set('X-Reconcile-Secret', 'wrong-secret')
+        .send({});
+      assert.strictEqual(bad.status, 401);
+
+      const ok = await request(app)
+        .post('/api/v1/payments/reconcile')
+        .set('X-Reconcile-Secret', 'test-reconcile-secret-value')
+        .send({ maxAgeMinutes: 30 });
+      assert.strictEqual(ok.status, 200);
+      assert.strictEqual(ok.body.status, 'ok');
+      assert(typeof ok.body.expiredCount === 'number');
+    } finally {
+      if (prevSecret === undefined) delete process.env.RECONCILE_SECRET;
+      else process.env.RECONCILE_SECRET = prevSecret;
+    }
+
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await assert.rejects(
+        () =>
+          createCustomerApplication({
+            userId: 'user_strict_db',
+            schemeId: 'scheme-pm-kisan',
+            serviceRequired: 'Verification',
+          }),
+        /Database unavailable/
+      );
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
 });
