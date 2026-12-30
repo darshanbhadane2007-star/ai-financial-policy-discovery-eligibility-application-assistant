@@ -112,9 +112,13 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 // Helper for Email / Password sign up
-export async function signUpWithEmail(email: string, password: string): Promise<{ user: User | null; error: Error | null }> {
+export async function signUpWithEmail(
+  email: string,
+  password: string
+): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
   if (!isSupabaseConfigured) {
-    return signInWithEmail(email, password);
+    const res = await signInWithEmail(email, password);
+    return { ...res, session: res.user ? ({ user: res.user } as Session) : null };
   }
 
   const { data, error } = await supabase.auth.signUp({
@@ -129,7 +133,29 @@ export async function signUpWithEmail(email: string, password: string): Promise<
     localStorage.setItem('schemeguide_token', data.session.access_token);
   }
 
-  return { user: data.user, error };
+  return { user: data.user, session: data.session, error };
+}
+
+export async function resendConfirmationEmail(email: string): Promise<{ error: Error | null }> {
+  if (!isSupabaseConfigured) {
+    return { error: new Error('Email verification requires Supabase Auth configuration.') };
+  }
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+  });
+  return { error };
+}
+
+export async function sendPasswordResetEmail(email: string): Promise<{ error: Error | null }> {
+  if (!isSupabaseConfigured) {
+    return { error: new Error('Password reset requires Supabase Auth configuration.') };
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/settings`,
+  });
+  return { error };
 }
 
 // Exchange a Google Identity Services ID token (real Google Sign-In)
