@@ -1,11 +1,20 @@
 import { RouterProvider, Routes, useNavigate } from './lib/router';
 import { LanguageProvider } from './lib/i18n';
+import { ThemeProvider } from './lib/theme';
 import { AuthProvider, useAuth } from './lib/context/AuthContext';
 import { CaseProvider } from './lib/context/CaseContext';
 import { AppShell } from './components/layout/AppShell';
 import { ToastProvider, Icon, Button } from './components/ui';
 import { SignInCard } from './components/ui/sign-in-card';
 import { Dashboard } from './pages/Dashboard';
+import { Discover } from './pages/Discover';
+import { Eligibility } from './pages/Eligibility';
+import { SchemeCompare } from './pages/SchemeCompare';
+import { Applications } from './pages/Applications';
+import { ApplicationGuide } from './pages/ApplicationGuide';
+import { DocumentVault } from './pages/DocumentVault';
+import { SavedSchemes } from './pages/SavedSchemes';
+import { Notifications } from './pages/Notifications';
 import { NewAssessment, Upload, Processing, ExtractionReview } from './pages/Assessment';
 import { SchemeResults } from './pages/SchemeResults';
 import { SchemeDetail } from './pages/SchemeDetail';
@@ -35,6 +44,14 @@ function Shell404() {
 
 const SHELL_ROUTES = [
   { path: '/dashboard', element: <Dashboard /> },
+  { path: '/discover', element: <Discover /> },
+  { path: '/eligibility', element: <Eligibility /> },
+  { path: '/compare', element: <SchemeCompare /> },
+  { path: '/applications', element: <Applications /> },
+  { path: '/guide', element: <ApplicationGuide /> },
+  { path: '/vault', element: <DocumentVault /> },
+  { path: '/saved', element: <SavedSchemes /> },
+  { path: '/notifications', element: <Notifications /> },
   { path: '/assessment/new', element: <NewAssessment /> },
   { path: '/assessment/:id/upload', element: <Upload /> },
   { path: '/assessment/:id/processing', element: <Processing /> },
@@ -67,19 +84,21 @@ function AuthedApp() {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <RouterProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <CaseProvider>
-              <Routes
-                routes={[{ path: '/', element: <SignInCard /> }]}
-                fallback={<AuthedApp />}
-              />
-            </CaseProvider>
-          </AuthProvider>
-        </ToastProvider>
-      </RouterProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <RouterProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <CaseProvider>
+                <Routes
+                  routes={[{ path: '/', element: <SignInCard /> }]}
+                  fallback={<AuthedApp />}
+                />
+              </CaseProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </RouterProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }
