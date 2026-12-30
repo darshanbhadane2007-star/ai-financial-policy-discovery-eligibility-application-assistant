@@ -50,6 +50,9 @@ export function setDemoGoogleSession(): { user: User; session: Session } {
 // Helper for Google OAuth sign in
 export async function signInWithGoogle(): Promise<{ error: Error | null }> {
   if (!isSupabaseConfigured) {
+    if (!import.meta.env.DEV) {
+      return { error: new Error('Authentication service is not configured.') };
+    }
     setDemoGoogleSession();
     return { error: null };
   }
@@ -78,6 +81,9 @@ export async function signInWithGoogle(): Promise<{ error: Error | null }> {
 // Helper for Email / Password sign in
 export async function signInWithEmail(email: string, password: string): Promise<{ user: User | null; error: Error | null }> {
   if (!isSupabaseConfigured) {
+    if (!import.meta.env.DEV) {
+      return { user: null, error: new Error('Authentication service is not configured.') };
+    }
     const mockUser: User = {
       id: `user_${Date.now()}`,
       app_metadata: {},
@@ -117,6 +123,9 @@ export async function signUpWithEmail(
   password: string
 ): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
   if (!isSupabaseConfigured) {
+    if (!import.meta.env.DEV) {
+      return { user: null, session: null, error: new Error('Authentication service is not configured.') };
+    }
     const res = await signInWithEmail(email, password);
     return { ...res, session: res.user ? ({ user: res.user } as Session) : null };
   }
@@ -189,12 +198,17 @@ export async function signInWithGoogleCredential(
     return { user: data.user, error };
   }
 
-  // Client-side UI session backed by real Google Sign-In token when Supabase is not configured.
+  if (!import.meta.env.DEV) {
+    return { user: null, error: new Error('Authentication service is not configured.') };
+  }
+
+  // Dev-only UI session backed by Google Sign-In token when Supabase is not configured.
   // Backend protected payment routes still verify tokens server-side and fail closed without Supabase.
   try {
     const payloadPart = credential.split('.')[1];
     if (!payloadPart) throw new Error('Invalid Google ID token');
-    const json = atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
     const claims = JSON.parse(json) as {
       sub?: string;
       email?: string;
@@ -233,6 +247,14 @@ export async function signInWithGoogleCredential(
 export async function signOutUser(): Promise<{ error: Error | null }> {
   localStorage.removeItem('schemeguide_session');
   localStorage.removeItem('schemeguide_token');
+  localStorage.removeItem('schemeguide_compare');
+  localStorage.removeItem('schemeguide_eligibility_draft');
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && /^schemeguide_(saved|assessments|applications|notifications)_v2/.test(k)) {
+      localStorage.removeItem(k);
+    }
+  }
   window.dispatchEvent(new Event('schemeguide_auth_change'));
 
   if (isSupabaseConfigured) {
