@@ -3,7 +3,12 @@ import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-mo
 import { ArrowRight, X, Mail, Lock, Eye, EyeClosed } from 'lucide-react';
 import { useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
-import { GOOGLE_CLIENT_ID } from '../../lib/supabase';
+import {
+  GOOGLE_CLIENT_ID,
+  isSupabaseConfigured,
+  resendConfirmationEmail,
+  sendPasswordResetEmail,
+} from '../../lib/supabase';
 import { HeroSection } from './hero-section';
 import { LandingSections } from './landing-sections';
 import { cx } from './index';
@@ -51,18 +56,24 @@ export function SignInCard() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [focusedInput, setFocusedInput] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Capture any OAuth error hash from URL redirect
+  // Capture any OAuth / email-link error from URL hash or query and open modal so the user sees it
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash) {
-      const hash = window.location.hash;
-      if (hash.includes('error=')) {
-        const params = new URLSearchParams(hash.replace(/^#/, ''));
+    if (typeof window === 'undefined') return;
+    const sources = [window.location.hash.replace(/^#/, ''), window.location.search.replace(/^\?/, '')];
+    for (const raw of sources) {
+      if (raw && raw.includes('error=')) {
+        const params = new URLSearchParams(raw);
         const desc = params.get('error_description') || params.get('error');
         if (desc) {
           setAuthError(decodeURIComponent(desc.replace(/\+/g, ' ')));
+          setIsModalOpen(true);
+          break;
         }
       }
     }
@@ -86,35 +97,107 @@ export function SignInCard() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setAuthError(null);
+    setAuthNotice(null);
+    setNeedsConfirmation(false);
+
+    const targetEmail = email.trim();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setAuthError('Please enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setAuthError('Please enter your password.');
+      return;
+    }
+    if (isSignUp && password.length < 6) {
+      setAuthError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    setIsLoading(true);
     try {
-      const targetEmail = email.trim() || 'applicant@example.com';
-      const targetPass = password || 'Password123!';
-      const { error } = isSignUp
-        ? await signUpWithEmail(targetEmail, targetPass)
-        : await signInWithEmail(targetEmail, targetPass);
-      if (error) {
-        setAuthError(error.message);
-        setIsLoading(false);
+      if (isSignUp) {
+        const { user: createdUser, session, error } = await signUpWithEmail(targetEmail, password);
+        if (error) {
+          setAuthError(error.message);
+        } else if (!session && Array.isArray(createdUser?.identities) && createdUser.identities.length === 0) {
+          setAuthError('An account with this email already exists. Try signing in or click Forgot password.');
+        } else if (!session) {
+          setNeedsConfirmation(true);
+          setAuthNotice(`Verification link sent to ${targetEmail}. Open your inbox (and spam folder) to confirm before signing in.`);
+        } else {
+          navigate('/dashboard');
+        }
       } else {
-        navigate('/dashboard');
+        const { error } = await signInWithEmail(targetEmail, password);
+        if (error) {
+          if (/email not confirmed/i.test(error.message)) {
+            setNeedsConfirmation(true);
+            setAuthError('Your email is not confirmed yet. Check your inbox for the verification link or resend it below.');
+          } else if (/invalid login credentials/i.test(error.message)) {
+            setAuthError("Invalid email or password. If you haven't created an account yet, click 'Sign up' below.");
+          } else {
+            setAuthError(error.message);
+          }
+        } else {
+          navigate('/dashboard');
+        }
       }
     } catch (err) {
       setAuthError((err as Error).message);
+    } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const targetEmail = email.trim();
+    if (!targetEmail) {
+      setAuthError('Enter your email address first to resend the confirmation link.');
+      return;
+    }
+    setIsLoading(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    const { error } = await resendConfirmationEmail(targetEmail);
+    setIsLoading(false);
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setAuthNotice(`Confirmation email resent to ${targetEmail}. Check your inbox and spam folder.`);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const targetEmail = email.trim();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setAuthNotice(null);
+      setAuthError('Enter your email address above, then click Forgot password.');
+      return;
+    }
+    setIsLoading(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    const { error } = await sendPasswordResetEmail(targetEmail);
+    setIsLoading(false);
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setAuthNotice(`Password reset link sent to ${targetEmail}. Check your inbox and spam folder.`);
     }
   };
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     setAuthError(null);
+    setAuthNotice(null);
     try {
       const { error } = await signInWithGoogle();
       if (error) {
         setAuthError(error.message);
         setIsLoading(false);
-      } else {
+      } else if (!isSupabaseConfigured) {
         navigate('/dashboard');
       }
     } catch (err) {
@@ -122,8 +205,6 @@ export function SignInCard() {
       setIsLoading(false);
     }
   };
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Load Google Identity Services only when the sign-in modal opens
   useEffect(() => {
@@ -247,7 +328,7 @@ export function SignInCard() {
                 <div className="group relative">
             {/* Animated border glow */}
             <motion.div
-              className="absolute -inset-[1px] rounded-2xl opacity-20"
+              className="pointer-events-none absolute -inset-[1px] rounded-2xl opacity-20"
               animate={{
                 boxShadow: [
                   '0 0 10px 2px rgba(255,255,255,0.03)',
@@ -260,7 +341,7 @@ export function SignInCard() {
             />
 
             {/* Traveling light beams */}
-            <div className="absolute -inset-[1px] overflow-hidden rounded-2xl">
+            <div className="pointer-events-none absolute -inset-[1px] overflow-hidden rounded-2xl">
               {/* Top beam */}
               <motion.div
                 className="absolute top-0 left-0 h-[3px] w-[50%] bg-gradient-to-r from-transparent via-white to-transparent opacity-70"
@@ -323,7 +404,7 @@ export function SignInCard() {
             <div className="relative overflow-hidden rounded-2xl border border-white/[0.05] bg-black/40 p-6 shadow-2xl backdrop-blur-xl">
               {/* Inner grid pattern */}
               <div
-                className="absolute inset-0 opacity-[0.03]"
+                className="pointer-events-none absolute inset-0 opacity-[0.03]"
                 style={{
                   backgroundImage:
                     'linear-gradient(135deg, white 0.5px, transparent 0.5px), linear-gradient(45deg, white 0.5px, transparent 0.5px)',
@@ -348,7 +429,7 @@ export function SignInCard() {
                   transition={{ delay: 0.2 }}
                   className="bg-gradient-to-b from-white to-white/80 bg-clip-text text-xl font-bold text-transparent"
                 >
-                  Welcome Back
+                  {isSignUp ? 'Create Account' : 'Welcome Back'}
                 </motion.h2>
 
                 <motion.p
@@ -357,7 +438,7 @@ export function SignInCard() {
                   transition={{ delay: 0.3 }}
                   className="text-xs text-white/60"
                 >
-                  Sign in to continue to SchemeGuide
+                  {isSignUp ? 'Sign up to check eligibility & save schemes' : 'Sign in to continue to SchemeGuide'}
                 </motion.p>
               </div>
 
@@ -379,6 +460,8 @@ export function SignInCard() {
                       />
                       <Input
                         type="email"
+                        autoComplete="email"
+                        required
                         placeholder="Email address"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -414,6 +497,9 @@ export function SignInCard() {
                       />
                       <Input
                         type={showPassword ? 'text' : 'password'}
+                        autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                        required
+                        minLength={isSignUp ? 6 : undefined}
                         placeholder="Password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -487,18 +573,34 @@ export function SignInCard() {
 
                   <button
                     type="button"
-                    onClick={() => setAuthError('Password reset requires Supabase email auth configuration.')}
-                    className="text-xs text-white/60 transition-colors duration-200 hover:text-white"
+                    onClick={handleForgotPassword}
+                    disabled={isLoading}
+                    className="text-xs text-white/60 transition-colors duration-200 hover:text-white disabled:opacity-50"
                   >
                     Forgot password?
                   </button>
                 </div>
 
-                {/* Auth Error Banner */}
+                {/* Auth Notice / Error Banners */}
+                {authNotice && (
+                  <div className="mt-3 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2.5 text-center text-xs text-emerald-200">
+                    {authNotice}
+                  </div>
+                )}
                 {authError && (
                   <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-center text-xs text-red-300">
                     {authError}
                   </div>
+                )}
+                {needsConfirmation && (
+                  <button
+                    type="button"
+                    onClick={handleResendConfirmation}
+                    disabled={isLoading}
+                    className="mt-1 w-full rounded-lg border border-white/20 bg-white/5 py-1.5 text-xs font-medium text-white transition hover:bg-white/10 disabled:opacity-50"
+                  >
+                    Resend confirmation email
+                  </button>
                 )}
 
                 {/* Submit */}
@@ -601,6 +703,8 @@ export function SignInCard() {
                     onClick={() => {
                       setIsSignUp(!isSignUp);
                       setAuthError(null);
+                      setAuthNotice(null);
+                      setNeedsConfirmation(false);
                     }}
                     className="group/signup relative inline-block font-medium text-white transition-colors duration-300 hover:text-white/70 underline underline-offset-2"
                   >
