@@ -117,46 +117,90 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
         </div>
       </section>
 
-      {/* Scheme Sector Spotlight (real indexed counts & scheme names, zero generic stock photos) */}
+      {/* Scheme Sector Spotlight (bespoke FLUX.1-schnell imagery + real indexed scheme names) */}
       <section aria-label="Featured scheme sectors" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
-        <div className="grid gap-6 md:grid-cols-2">
-          <article className="flex flex-col border border-[#059669] bg-white">
-            <div className="flex items-center justify-between border-b border-[#059669]/30 bg-[#ecfdf5] px-6 py-4">
+        <div className="grid gap-6 md:grid-cols-3">
+          <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
+            <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
+              <img
+                src="/hero/sector-agriculture.jpg"
+                alt="Indian farmer inspecting green crops beside drip irrigation at sunrise"
+                className="h-full w-full object-cover object-center"
+                loading="lazy"
+              />
+            </div>
+            <div className="flex items-start justify-between gap-3 border-b border-[#059669]/30 bg-[#ecfdf5] px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center border border-[#059669] bg-white text-[#047857]">
-                  <Sprout className="h-5 w-5" aria-hidden="true" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                  <Sprout className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold text-black">Agriculture &amp; Rural Welfare</h3>
-                  <p className="text-xs text-[#595959]">Crop insurance, income support &amp; irrigation</p>
+                  <h3 className="font-display text-base font-bold leading-tight text-black">Agriculture &amp; Rural</h3>
+                  <p className="mt-0.5 text-xs text-[#595959]">Crop insurance, income support &amp; irrigation</p>
                 </div>
               </div>
               <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">663 schemes</span>
             </div>
-            <ul className="divide-y divide-[#ededed] px-6 py-2 text-sm text-[#1f2937]">
+            <ul className="divide-y divide-[#ededed] px-5 py-2 text-sm text-[#1f2937]">
               <li className="py-2.5">Krishak Utpadak Kshati Sahayata Yojana</li>
               <li className="py-2.5">Bhausaheb Fundkar Falbag Lagvad Scheme</li>
               <li className="py-2.5">Agri-Clinics &amp; Agri-Business Centres Scheme</li>
             </ul>
           </article>
 
-          <article className="flex flex-col border border-[#059669] bg-white">
-            <div className="flex items-center justify-between border-b border-[#059669]/30 bg-[#ecfdf5] px-6 py-4">
+          <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
+            <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
+              <img
+                src="/hero/sector-education.jpg"
+                alt="Indian university students studying with notebooks and a laptop in a sunlit library"
+                className="h-full w-full object-cover object-top"
+                loading="lazy"
+              />
+            </div>
+            <div className="flex items-start justify-between gap-3 border-b border-[#059669]/30 bg-[#ecfdf5] px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center border border-[#059669] bg-white text-[#047857]">
-                  <BookOpen className="h-5 w-5" aria-hidden="true" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-display text-base font-bold text-black">Education &amp; Scholarships</h3>
-                  <p className="text-xs text-[#595959]">Pre/post-matric aid, fellowships &amp; freeships</p>
+                  <h3 className="font-display text-base font-bold leading-tight text-black">Education &amp; Learning</h3>
+                  <p className="mt-0.5 text-xs text-[#595959]">Pre/post-matric aid, fellowships &amp; freeships</p>
                 </div>
               </div>
               <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">724 schemes</span>
             </div>
-            <ul className="divide-y divide-[#ededed] px-6 py-2 text-sm text-[#1f2937]">
+            <ul className="divide-y divide-[#ededed] px-5 py-2 text-sm text-[#1f2937]">
               <li className="py-2.5">Freeship (UG Students, Income &lt; ₹1,00,000)</li>
               <li className="py-2.5">AICTE Short Term Training Programme (SFURTI)</li>
               <li className="py-2.5">Post-Graduate Student Fellowship Programs</li>
+            </ul>
+          </article>
+
+          <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
+            <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
+              <img
+                src="/hero/sector-business.jpg"
+                alt="Indian woman entrepreneur in a bright handloom and tailoring workshop"
+                className="h-full w-full object-cover object-top"
+                loading="lazy"
+              />
+            </div>
+            <div className="flex items-start justify-between gap-3 border-b border-[#059669]/30 bg-[#ecfdf5] px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                  <Briefcase className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold leading-tight text-black">Business &amp; MSME</h3>
+                  <p className="mt-0.5 text-xs text-[#595959]">Micro-credit, subsidies &amp; self-employment</p>
+                </div>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">416 schemes</span>
+            </div>
+            <ul className="divide-y divide-[#ededed] px-5 py-2 text-sm text-[#1f2937]">
+              <li className="py-2.5">Khadi Gramodyog Vikas Yojana</li>
+              <li className="py-2.5">Consortia &amp; Tender Marketing Scheme</li>
+              <li className="py-2.5">25% Capital Investment Subsidy Scheme</li>
             </ul>
           </article>
         </div>
