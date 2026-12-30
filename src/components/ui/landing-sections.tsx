@@ -117,38 +117,48 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
         </div>
       </section>
 
-      {/* Editorial focus gallery */}
-      <section aria-label="Key citizen domains" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
+      {/* Scheme Sector Spotlight (real indexed counts & scheme names, zero generic stock photos) */}
+      <section aria-label="Featured scheme sectors" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
         <div className="grid gap-6 md:grid-cols-2">
-          <figure className="border border-[#059669] bg-[#f7f7f7]">
-            <img
-              src="/hero/editorial-agriculture.jpg"
-              alt="Aerial sunrise view over lush emerald Indian farmland and irrigation stream"
-              className="aspect-[16/9] w-full object-cover"
-            />
-            <figcaption className="flex items-start justify-between gap-4 border-t border-[#059669]/40 p-5">
-              <div>
-                <p className="font-display text-base font-semibold text-black">Agriculture &amp; Rural Welfare</p>
-                <p className="mt-1 text-sm text-[#595959]">Income support, crop insurance, irrigation, and rural credit programs.</p>
+          <article className="flex flex-col border border-[#059669] bg-white">
+            <div className="flex items-center justify-between border-b border-[#059669]/30 bg-[#ecfdf5] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                  <Sprout className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold text-black">Agriculture &amp; Rural Welfare</h3>
+                  <p className="text-xs text-[#595959]">Crop insurance, income support &amp; irrigation</p>
+                </div>
               </div>
               <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">663 schemes</span>
-            </figcaption>
-          </figure>
+            </div>
+            <ul className="divide-y divide-[#ededed] px-6 py-2 text-sm text-[#1f2937]">
+              <li className="py-2.5">Krishak Utpadak Kshati Sahayata Yojana</li>
+              <li className="py-2.5">Bhausaheb Fundkar Falbag Lagvad Scheme</li>
+              <li className="py-2.5">Agri-Clinics &amp; Agri-Business Centres Scheme</li>
+            </ul>
+          </article>
 
-          <figure className="border border-[#059669] bg-[#f7f7f7]">
-            <img
-              src="/hero/editorial-library.jpg"
-              alt="Sunlit modern Indian civic library reading hall with teak tables and courtyard trees"
-              className="aspect-[16/9] w-full object-cover"
-            />
-            <figcaption className="flex items-start justify-between gap-4 border-t border-[#059669]/40 p-5">
-              <div>
-                <p className="font-display text-base font-semibold text-black">Education &amp; Learning</p>
-                <p className="mt-1 text-sm text-[#595959]">Scholarships, fellowships, tuition waivers, and academic assistance.</p>
+          <article className="flex flex-col border border-[#059669] bg-white">
+            <div className="flex items-center justify-between border-b border-[#059669]/30 bg-[#ecfdf5] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                  <BookOpen className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold text-black">Education &amp; Scholarships</h3>
+                  <p className="text-xs text-[#595959]">Pre/post-matric aid, fellowships &amp; freeships</p>
+                </div>
               </div>
               <span className="shrink-0 font-mono text-xs font-semibold text-[#065f46]">724 schemes</span>
-            </figcaption>
-          </figure>
+            </div>
+            <ul className="divide-y divide-[#ededed] px-6 py-2 text-sm text-[#1f2937]">
+              <li className="py-2.5">Freeship (UG Students, Income &lt; ₹1,00,000)</li>
+              <li className="py-2.5">AICTE Short Term Training Programme (SFURTI)</li>
+              <li className="py-2.5">Post-Graduate Student Fellowship Programs</li>
+            </ul>
+          </article>
         </div>
       </section>
 
