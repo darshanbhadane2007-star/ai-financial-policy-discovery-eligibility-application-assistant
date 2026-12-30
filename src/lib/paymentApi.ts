@@ -1,266 +1,263 @@
 import type {
+  AdminPaymentSummary,
   CustomerApplication,
-  ServiceQuote,
-  PaymentRecord,
   PaymentReceipt,
+  PaymentRecord,
+  RefundRecord,
+  ServiceQuote,
 } from './types';
 
 export const LEGAL_DISCLAIMER =
-  'SchemeGuide charges a transparent service fee for eligibility analysis and application preparation assistance. Government benefits and welfare grants themselves are free and funded by government authorities.';
+  'Service fee paid directly to SchemeGuide for application assistance, not a government fee. Government benefits and final approvals are determined solely by the respective government department.';
 
 export const PAYMENT_API_BASE_URL = (
-  import.meta.env.VITE_API_URL || '/core'
+  import.meta.env.VITE_PAYMENT_API_URL ||
+  import.meta.env.VITE_API_URL ||
+  '/core'
 ).replace(/\/+$/, '');
+
+export const RAZORPAY_CHECKOUT_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
 export function formatPaiseToInr(paise: number): string {
   return `₹${(paise / 100).toFixed(2)}`;
 }
 
-// Get user authentication token (from localStorage or default demo token)
+export class PaymentApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'PaymentApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 function getAuthHeaders(): HeadersInit {
-  const token = localStorage.getItem('schemeguide_token') || 'demo-token';
-  return {
+  const token = localStorage.getItem('schemeguide_token') || '';
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
   };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function parseJsonOrThrow<T>(res: Response, fallbackMessage: string): Promise<T> {
+  let body: any = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  if (!res.ok) {
+    const message =
+      (body && typeof body.error === 'string' && body.error) ||
+      `${fallbackMessage} (HTTP ${res.status})`;
+    throw new PaymentApiError(message, res.status, body?.code);
+  }
+  return body as T;
+}
+
+let razorpayScriptPromise: Promise<void> | null = null;
+
+/**
+ * Loads the official Razorpay Standard Checkout script once.
+ */
+export function loadRazorpayCheckoutScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Razorpay Checkout requires a browser environment'));
+  }
+  if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+    return Promise.resolve();
+  }
+  if (razorpayScriptPromise) return razorpayScriptPromise;
+
+  razorpayScriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${RAZORPAY_CHECKOUT_SCRIPT_URL}"]`
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve());
+      existing.addEventListener('error', () => {
+        razorpayScriptPromise = null;
+        reject(new Error('Could not load Razorpay Checkout. Check your connection or ad blocker.'));
+      });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = RAZORPAY_CHECKOUT_SCRIPT_URL;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      razorpayScriptPromise = null;
+      reject(new Error('Could not load Razorpay Checkout. Check your connection or ad blocker.'));
+    };
+    document.body.appendChild(script);
+  });
+
+  return razorpayScriptPromise;
+}
+
+export interface RazorpayOrderResponse {
+  paymentId: string;
+  internalOrderRef: string;
+  razorpayOrderId: string;
+  orderId: string;
+  amount: number;
+  amountPaise: number;
+  currency: 'INR';
+  keyId: string;
+  mode: 'test' | 'live';
+  merchantName: string;
+  description: string;
+  quoteId: string;
+  applicationId: string;
+  serviceId: string;
+  quote: ServiceQuote;
+}
+
+export interface RazorpayCheckoutInstance {
+  open: () => void;
+  on: (event: string, handler: (response: any) => void) => void;
+}
+
+export interface RazorpayCheckoutOptions {
+  key: string;
+  amount: number;
+  currency: 'INR';
+  name: string;
+  description: string;
+  order_id: string;
+  prefill?: { name?: string; email?: string; contact?: string };
+  notes?: Record<string, string>;
+  theme?: { color?: string };
+  modal?: { ondismiss?: () => void; escape?: boolean; confirm_close?: boolean };
+  handler: (response: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayCheckoutInstance;
+  }
 }
 
 export async function createCustomerApplication(
   schemeId: string,
   caseId?: string,
-  serviceRequired?: string
+  serviceRequired?: string,
+  serviceId?: string
 ): Promise<{ application: CustomerApplication; quote: ServiceQuote }> {
-  try {
-    const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/applications`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ schemeId, caseId, serviceRequired }),
-    });
-
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Offline / local preview fallback
-  }
-
-  const appId = `app_${Date.now()}`;
-  const quoteId = `quote_${Date.now()}`;
-  const now = new Date().toISOString();
-  return {
-    application: {
-      id: appId,
-      userId: 'user_local_preview',
-      schemeId,
-      caseId,
-      applicationStatus: 'QUOTED',
-      serviceRequired: serviceRequired || 'Application Preparation & Verification Assistance',
-      createdAt: now,
-      updatedAt: now,
-    },
-    quote: {
-      id: quoteId,
-      applicationId: appId,
-      userId: 'user_local_preview',
-      items: [
-        { description: 'Document Verification & Eligibility Audit', amountPaise: 29900, category: 'VERIFICATION' },
-        { description: 'Scheme Portal Form Filing & Submission Assistance', amountPaise: 49900, category: 'FILING' },
-      ],
-      subtotalPaise: 79800,
-      taxPaise: 14364,
-      totalPaise: 94164,
-      currency: 'INR',
-      status: 'ISSUED',
-      expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-      createdAt: now,
-    },
-  };
+  const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/applications`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ schemeId, caseId, serviceRequired, serviceId }),
+  });
+  return parseJsonOrThrow(res, 'Unable to prepare service quotation');
 }
 
 export async function getQuoteForApplication(applicationId: string): Promise<ServiceQuote> {
-  try {
-    const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/applications/${applicationId}/quote`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {}
-
-  return {
-    id: `quote_${Date.now()}`,
-    applicationId,
-    userId: 'user_local_preview',
-    items: [
-      { description: 'Document Verification & Eligibility Audit', amountPaise: 29900, category: 'VERIFICATION' },
-      { description: 'Scheme Portal Form Filing & Submission Assistance', amountPaise: 49900, category: 'FILING' },
-    ],
-    subtotalPaise: 79800,
-    taxPaise: 14364,
-    totalPaise: 94164,
-    currency: 'INR',
-    status: 'ISSUED',
-    expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-    createdAt: new Date().toISOString(),
-  };
+  const res = await fetch(
+    `${PAYMENT_API_BASE_URL}/api/v1/applications/${encodeURIComponent(applicationId)}/quote`,
+    { headers: getAuthHeaders() }
+  );
+  return parseJsonOrThrow(res, 'Unable to load service quotation');
 }
 
 export async function approveServiceQuote(quoteId: string): Promise<ServiceQuote> {
-  try {
-    const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/quotes/${quoteId}/approve`, {
+  const res = await fetch(
+    `${PAYMENT_API_BASE_URL}/api/v1/quotes/${encodeURIComponent(quoteId)}/approve`,
+    {
       method: 'POST',
       headers: getAuthHeaders(),
-    });
-
-    if (res.ok) {
-      return await res.json();
     }
-  } catch {}
-
-  return {
-    id: quoteId,
-    applicationId: 'app_preview',
-    userId: 'user_local_preview',
-    items: [
-      { description: 'Document Verification & Eligibility Audit', amountPaise: 29900, category: 'VERIFICATION' },
-      { description: 'Scheme Portal Form Filing & Submission Assistance', amountPaise: 49900, category: 'FILING' },
-    ],
-    subtotalPaise: 79800,
-    taxPaise: 14364,
-    totalPaise: 94164,
-    currency: 'INR',
-    status: 'APPROVED',
-    approvedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-    createdAt: new Date().toISOString(),
-  };
+  );
+  return parseJsonOrThrow(res, 'Unable to approve service quotation');
 }
 
-export async function createPaymentOrder(quoteId: string): Promise<{
-  orderId: string;
-  paymentId: string;
-  amountPaise: number;
-  currency: string;
-  keyId: string;
-  checkoutUrl?: string;
-  upiUri?: string;
-  payeeVpa?: string;
-  payeeName?: string;
-  quote: ServiceQuote;
-}> {
-  try {
-    const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/payments/create-order`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ quoteId }),
-    });
-
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {}
-
-  const orderId = `order_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-  const paymentId = `youpi_${Date.now()}`;
-  return {
-    orderId,
-    paymentId,
-    amountPaise: 94164,
-    currency: 'INR',
-    keyId: 'youpi_dev_key',
-    checkoutUrl: `http://localhost:7000/checkout/${paymentId}`,
-    upiUri: `upi://pay?pa=schemeguide@upi&pn=SchemeGuide&am=941.64&cu=INR&tn=SchemeGuide%20Assistance%20${orderId}`,
-    payeeVpa: 'schemeguide@upi',
-    payeeName: 'SchemeGuide',
-    quote: {
-      id: quoteId,
-      applicationId: 'app_preview',
-      userId: 'user_local_preview',
-      items: [
-        { description: 'Document Verification & Eligibility Audit', amountPaise: 29900, category: 'VERIFICATION' },
-        { description: 'Scheme Portal Form Filing & Submission Assistance', amountPaise: 49900, category: 'FILING' },
-      ],
-      subtotalPaise: 79800,
-      taxPaise: 14364,
-      totalPaise: 94164,
-      currency: 'INR',
-      status: 'APPROVED',
-      expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-      createdAt: new Date().toISOString(),
-    },
-  };
+export async function createRazorpayOrder(params: {
+  quoteId?: string;
+  schemeId?: string;
+  caseId?: string;
+  serviceId?: string;
+}): Promise<RazorpayOrderResponse> {
+  const res = await fetch(`${PAYMENT_API_BASE_URL}/payments/razorpay/create-order`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(params),
+  });
+  return parseJsonOrThrow(res, 'Unable to create Razorpay order');
 }
 
-export async function verifyPayment(payload: {
+export async function verifyRazorpayPayment(payload: {
   orderId: string;
-  paymentId: string;
-  signature?: string;
-  utr?: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
 }): Promise<{ success: boolean; receipt: PaymentReceipt }> {
-  try {
-    const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/payments/verify`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
+  const res = await fetch(`${PAYMENT_API_BASE_URL}/payments/razorpay/verify`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res, 'Payment signature verification failed');
+}
 
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {}
-
-  const now = new Date().toISOString();
-  return {
-    success: true,
-    receipt: {
-      paymentId: payload.paymentId || `pay_${Date.now()}`,
-      orderId: payload.orderId,
-      youpiPaymentId: payload.paymentId,
-      utr: payload.utr || `UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`,
-      amountPaise: 94164,
-      amountInr: '₹941.64',
-      currency: 'INR',
-      paymentStatus: 'CAPTURED',
-      applicationStatus: 'PAID',
-      schemeId: 'scheme_verified_preview',
-      schemeName: 'Pradhan Mantri Awas Yojana (PMAY-G)',
-      paidAt: now,
-      customerName: 'Verified Applicant',
-      customerEmail: 'applicant@schemeguide.gov.in',
-      items: [
-        { description: 'Document Verification & Eligibility Audit', amountPaise: 29900, category: 'VERIFICATION' },
-        { description: 'Scheme Portal Form Filing & Submission Assistance', amountPaise: 49900, category: 'FILING' },
-      ],
-      subtotalInr: '₹798.00',
-      taxInr: '₹143.64',
-      totalInr: '₹941.64',
-      legalDisclaimer:
-        'Service fee paid to SchemeGuide for application assistance. Government scheme approval is determined solely by the respective government department.',
-    },
-  };
+export async function getPaymentStatus(paymentId: string): Promise<{
+  payment: PaymentRecord;
+  receipt?: PaymentReceipt;
+  refunds: RefundRecord[];
+}> {
+  const res = await fetch(
+    `${PAYMENT_API_BASE_URL}/payments/${encodeURIComponent(paymentId)}/status`,
+    { headers: getAuthHeaders() }
+  );
+  return parseJsonOrThrow(res, 'Unable to load payment status');
 }
 
 export async function getUserPaymentHistory(): Promise<{
   payments: PaymentRecord[];
   applications: CustomerApplication[];
   quotes: ServiceQuote[];
+  refunds: RefundRecord[];
 }> {
-  try {
-    const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/payments/history`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {}
-
-  return {
-    payments: [],
-    applications: [],
-    quotes: [],
-  };
+  const res = await fetch(`${PAYMENT_API_BASE_URL}/payments/history`, {
+    headers: getAuthHeaders(),
+  });
+  return parseJsonOrThrow(res, 'Unable to load payment history');
 }
 
 export const getPaymentHistory = getUserPaymentHistory;
+
+export async function getAdminPaymentsOverview(): Promise<{
+  summary: AdminPaymentSummary;
+  payments: PaymentRecord[];
+  refunds: RefundRecord[];
+}> {
+  const res = await fetch(`${PAYMENT_API_BASE_URL}/payments/admin/overview`, {
+    headers: getAuthHeaders(),
+  });
+  return parseJsonOrThrow(res, 'Unable to load admin payment overview');
+}
+
+export async function initiateAdminRefund(
+  paymentId: string,
+  payload: { amountPaise?: number; reason?: string; idempotencyKey?: string }
+): Promise<{ payment: PaymentRecord; refund: RefundRecord }> {
+  const res = await fetch(
+    `${PAYMENT_API_BASE_URL}/payments/${encodeURIComponent(paymentId)}/refund`,
+    {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseJsonOrThrow(res, 'Unable to initiate refund');
+}
