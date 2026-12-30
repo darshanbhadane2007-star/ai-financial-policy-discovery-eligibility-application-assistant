@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import { razorpayClient, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } from './razorpay';
 import {
   createYoupiPaymentSession,
   submitYoupiManualUtr,
@@ -414,11 +413,11 @@ export async function verifyPaymentSignature(params: {
     return generateReceipt(payment, quote, app);
   }
 
-  // 1. Cryptographic signature verification (timing-safe HMAC-SHA256)
-  if (signature && RAZORPAY_KEY_SECRET) {
+  // 1. Cryptographic signature verification (timing-safe HMAC-SHA256 using YouPI merchant key)
+  if (signature && YOUPI_MERCHANT_KEY) {
     const text = `${orderId}|${paymentId}`;
     const expectedSig = crypto
-      .createHmac('sha256', RAZORPAY_KEY_SECRET)
+      .createHmac('sha256', YOUPI_MERCHANT_KEY)
       .update(text)
       .digest('hex');
 
@@ -522,29 +521,15 @@ export async function processWebhook(
 ): Promise<{ processed: boolean; reason?: string }> {
   const bodyString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
 
-  // Verify signature using YouPI or fallback
+  // Verify signature cryptographically via YouPI webhook secret
   const isYoupiValid = verifyYoupiWebhookSignature(rawBody, signature);
-  let isRzpValid = false;
-  if (!isYoupiValid && RAZORPAY_WEBHOOK_SECRET) {
-    const expectedSig = crypto
-      .createHmac('sha256', RAZORPAY_WEBHOOK_SECRET)
-      .update(bodyString)
-      .digest('hex');
-    try {
-      const expectedBuf = Buffer.from(expectedSig, 'utf8');
-      const providedBuf = Buffer.from(signature, 'utf8');
-      if (expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf)) {
-        isRzpValid = true;
-      }
-    } catch {}
-  }
 
   const allowMockWebhook =
     process.env.NODE_ENV !== 'production' &&
     process.env.ALLOW_PAYMENT_SANDBOX_MOCKS === 'true' &&
     signature === 'mock_webhook_signature';
 
-  if (!isYoupiValid && !isRzpValid && !allowMockWebhook) {
+  if (!isYoupiValid && !allowMockWebhook) {
     throw new Error('Invalid webhook signature');
   }
 
