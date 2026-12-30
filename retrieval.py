@@ -143,8 +143,8 @@ def apply_state_boost(
     boost: float = 1.5,
 ) -> np.ndarray:
     out = scores
-    for s_low, pat in state_patterns:
-        if s_low in query_lower:
+    for _s_low, pat in state_patterns:
+        if pat.search(query_lower):
             mask = np.fromiter((bool(pat.search(t)) for t in low_texts), dtype=bool, count=len(low_texts))
             out = out * np.where(mask, boost, 1.0)
     return out
