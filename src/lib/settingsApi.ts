@@ -1,8 +1,9 @@
 import type { User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { getPaymentHistory } from './paymentApi';
+import type { AppLang } from './i18n';
 
-export type PreferredLanguage = 'en' | 'hi' | 'mr' | 'ta';
+export type PreferredLanguage = AppLang;
 export type FontScale = 'sm' | 'md' | 'lg';
 export type TicketType = 'support' | 'issue';
 export type TicketStatus = 'open' | 'in_review' | 'resolved';
