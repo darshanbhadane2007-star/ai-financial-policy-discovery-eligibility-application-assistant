@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Card, Button, Alert, Icon, cx } from '../ui';
+import { LANG_OPTIONS, STATE_TO_LANGUAGE, useLanguage } from '../../lib/i18n';
 import {
   searchSchemes,
   checkEligibility,
@@ -23,9 +24,22 @@ const INDIAN_STATES = [
 ];
 
 const PAGE_SIZE = 24;
+const SHORTLIST_KEY = 'schemeguide_shortlist';
+
+function loadShortlist(): string[] {
+  try {
+    const raw = localStorage.getItem(SHORTLIST_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function AiDiscoveryAssistant() {
+  const { lang, setLang } = useLanguage();
   const [activeTab, setActiveTab] = useState<'search' | 'eligibility' | 'guide'>('eligibility');
+  const [shortlisted, setShortlisted] = useState<string[]>(loadShortlist);
+  const [levelFilter, setLevelFilter] = useState<'all' | 'national' | 'state' | 'shortlisted'>('all');
 
   // Search State
   const [searchQuery, setSearchQuery] = useState('');
@@ -61,24 +75,46 @@ export function AiDiscoveryAssistant() {
   const [guideData, setGuideData] = useState<SchemeGuideResponse | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
 
+  const toggleShortlist = (schemeId: string) => {
+    setShortlisted((prev) => {
+      const next = prev.includes(schemeId) ? prev.filter((id) => id !== schemeId) : [...prev, schemeId];
+      try { localStorage.setItem(SHORTLIST_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const suggestedLangCode = profile.state ? STATE_TO_LANGUAGE[profile.state] : undefined;
+  const suggestedLang = suggestedLangCode && suggestedLangCode !== lang
+    ? LANG_OPTIONS.find((o) => o.code === suggestedLangCode)
+    : undefined;
+
+  const isNational = (r: SchemeEligibilityResult) =>
+    r.scheme_level ? r.scheme_level === 'national' : !r.states || r.states.length === 0;
+
   const counts = useMemo(() => {
-    const c = { all: eligResults.length, eligible: 0, unknown: 0, not_eligible: 0 };
+    const c = { all: eligResults.length, eligible: 0, unknown: 0, not_eligible: 0, national: 0, state: 0, shortlisted: 0 };
     for (const r of eligResults) {
       if (r.status === 'eligible') c.eligible++;
       else if (r.status === 'not_eligible') c.not_eligible++;
       else c.unknown++;
+      if (isNational(r)) c.national++;
+      else c.state++;
+      if (shortlisted.includes(r.scheme_id)) c.shortlisted++;
     }
     return c;
-  }, [eligResults]);
+  }, [eligResults, shortlisted]);
 
   const filteredElig = useMemo(() => {
     const ql = eligQuery.trim().toLowerCase();
     return eligResults.filter((r) => {
       if (eligFilter !== 'all' && r.status !== eligFilter) return false;
+      if (levelFilter === 'national' && !isNational(r)) return false;
+      if (levelFilter === 'state' && isNational(r)) return false;
+      if (levelFilter === 'shortlisted' && !shortlisted.includes(r.scheme_id)) return false;
       if (ql && !r.scheme_name.toLowerCase().includes(ql) && !r.scheme_id.toLowerCase().includes(ql)) return false;
       return true;
     });
-  }, [eligResults, eligFilter, eligQuery]);
+  }, [eligResults, eligFilter, levelFilter, shortlisted, eligQuery]);
 
   // Handlers
   const handleSearch = async (e?: React.FormEvent) => {
@@ -244,6 +280,15 @@ export function AiDiscoveryAssistant() {
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
+              {suggestedLang && (
+                <button
+                  type="button"
+                  onClick={() => setLang(suggestedLang.code)}
+                  className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand-050 px-2.5 py-0.5 text-[11px] font-semibold text-brand hover:bg-brand/10"
+                >
+                  Switch UI to {suggestedLang.native} ({suggestedLang.label})
+                </button>
+              )}
             </div>
             <div>
               <label htmlFor="elig-gender" className="block text-xs font-semibold uppercase tracking-wider text-muted">Gender</label>
@@ -355,42 +400,105 @@ export function AiDiscoveryAssistant() {
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                {filteredElig.slice(0, eligVisible).map((r) => (
-                  <div key={r.scheme_id} className="rounded-[8px] border border-line bg-surface p-4 shadow-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-display text-sm font-bold text-ink">{r.scheme_name}</p>
-                      <span
-                        className={cx(
-                          'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider',
-                          r.status === 'eligible' && 'bg-pass-050 text-pass',
-                          r.status === 'not_eligible' && 'bg-fail-050 text-fail',
-                          r.status === 'unknown' && 'bg-review-050 text-review'
-                        )}
-                      >
-                        {r.status === 'unknown' ? 'Needs review' : r.status.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <ul className="mt-2 space-y-1 text-xs text-muted">
-                      {r.reasons.map((rs, idx) => (
-                        <li key={idx} className="flex items-start gap-1">
-                          <span>•</span>
-                          <span>{rs}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="mt-3 flex items-center justify-between border-t border-line/50 pt-2">
-                      <span className="text-[11px] text-muted">Source: {r.source}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleLoadGuide(r.scheme_id)}
-                        className="text-xs font-semibold text-brand hover:underline"
-                      >
-                        View Guide →
-                      </button>
-                    </div>
-                  </div>
+              {/* National vs State vs Shortlisted filter bar */}
+              <div className="flex flex-wrap items-center gap-2 border-t border-line/40 pt-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Scope:</span>
+                {(
+                  [
+                    ['all', `National + State (${counts.all})`],
+                    ['national', `National (${counts.national})`],
+                    ['state', `State Schemes (${counts.state})`],
+                    ['shortlisted', `Shortlisted (${counts.shortlisted})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setLevelFilter(key);
+                      setEligVisible(PAGE_SIZE);
+                    }}
+                    className={cx(
+                      'rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                      levelFilter === key
+                        ? 'border-ink bg-ink text-white'
+                        : 'border-line/60 bg-canvas text-ink-700 hover:bg-surface-sunken'
+                    )}
+                  >
+                    {label}
+                  </button>
                 ))}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {filteredElig.slice(0, eligVisible).map((r) => {
+                  const isNat = isNational(r);
+                  const isSaved = shortlisted.includes(r.scheme_id);
+                  return (
+                    <div key={r.scheme_id} className="rounded-[8px] border border-line bg-surface p-4 shadow-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={cx(
+                                'rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                                isNat
+                                  ? 'border-blue-600/30 bg-blue-50 text-blue-800'
+                                  : 'border-brand/30 bg-brand-050 text-brand'
+                              )}
+                            >
+                              {isNat ? 'National' : `State${r.states?.[0] ? ` · ${r.states[0]}` : ''}`}
+                            </span>
+                          </div>
+                          <p className="font-display text-sm font-bold text-ink">{r.scheme_name}</p>
+                        </div>
+                        <span
+                          className={cx(
+                            'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider',
+                            r.status === 'eligible' && 'bg-pass-050 text-pass',
+                            r.status === 'not_eligible' && 'bg-fail-050 text-fail',
+                            r.status === 'unknown' && 'bg-review-050 text-review'
+                          )}
+                        >
+                          {r.status === 'unknown' ? 'Needs review' : r.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <ul className="mt-2 space-y-1 text-xs text-muted">
+                        {r.reasons.map((rs, idx) => (
+                          <li key={idx} className="flex items-start gap-1">
+                            <span>•</span>
+                            <span>{rs}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/50 pt-2">
+                        <span className="truncate text-[11px] text-muted">Source: {r.source}</span>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => toggleShortlist(r.scheme_id)}
+                            aria-pressed={isSaved}
+                            className={cx(
+                              'rounded border px-2 py-0.5 text-[11px] font-semibold transition-colors',
+                              isSaved
+                                ? 'border-brand bg-brand-050 text-brand'
+                                : 'border-line/60 text-ink-700 hover:bg-surface-sunken'
+                            )}
+                          >
+                            {isSaved ? 'Shortlisted' : '+ Shortlist'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleLoadGuide(r.scheme_id)}
+                            className="text-xs font-semibold text-brand hover:underline"
+                          >
+                            View Guide →
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {filteredElig.length > eligVisible && (
