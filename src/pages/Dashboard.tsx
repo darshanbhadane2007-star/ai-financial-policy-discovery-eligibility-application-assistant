@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCase } from '../lib/context/CaseContext';
+import { useLanguage } from '../lib/i18n';
 import { Link, useNavigate } from '../lib/router';
 import { Button, Card, Icon, Skeleton, cx } from '../components/ui';
 import { DecisionBadge, DOC_META } from '../components/domain/decision';
@@ -10,6 +11,7 @@ import type { Decision } from '../lib/types';
 
 export function Dashboard() {
   const { activeCase, loading } = useCase();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
@@ -116,28 +118,28 @@ export function Dashboard() {
         <div className="relative z-10 w-full px-6 py-10 sm:px-10 lg:w-7/12">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-black/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-black">
-              <Icon name="shield" size={13} /> Verified Citizen Assistance
+              <Icon name="shield" size={13} /> {t.dashboard.badge}
             </span>
             <span className="inline-flex items-center rounded-full bg-brand-050 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
               {heroSlides[currentImageIndex].category}
             </span>
           </div>
-          <h1 className="mt-4 max-w-2xl text-black">Find government schemes you're eligible for</h1>
+          <h1 className="mt-4 max-w-2xl text-black">{t.dashboard.title}</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-black/80">
-            Upload your documents once. We match you against verified scheme rules and explain every decision with full evidence — no guesswork.
+            {t.dashboard.sub}
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <button
               onClick={() => navigate('/assessment/new')}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-black/80"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold leading-snug text-white shadow-sm transition hover:bg-black/80"
             >
-              <Icon name="upload" size={16} /> Start new assessment
+              <Icon name="upload" size={16} /> {t.dashboard.startCta}
             </button>
             <Link
               to={`/assessment/${activeCase.caseId}/schemes`}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-black/30 bg-white/50 px-5 text-sm font-semibold text-black backdrop-blur-sm transition hover:bg-white/80"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-black/30 bg-white/50 px-5 py-2.5 text-sm font-semibold leading-snug text-black backdrop-blur-sm transition hover:bg-white/80"
             >
-              Browse matched schemes <Icon name="arrow" size={15} />
+              {t.dashboard.browseCta} <Icon name="arrow" size={15} />
             </Link>
           </div>
         </div>
@@ -145,7 +147,7 @@ export function Dashboard() {
 
       {/* Category tiles */}
       <div className="mb-6">
-        <h2 className="mb-3 font-display text-lg font-semibold text-ink">Find schemes based on categories</h2>
+        <h2 className="mb-3 font-display text-lg font-semibold text-ink">{t.dashboard.categoriesTitle}</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {categories.map((c) => (
             <Link
