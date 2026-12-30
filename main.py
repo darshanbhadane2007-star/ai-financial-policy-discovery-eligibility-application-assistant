@@ -9,9 +9,11 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
 from rules.engine import UserProfile, SchemeEligibilityResult, evaluate_scheme_eligibility
+from retrieval import apply_state_boost, expand_query, rrf_fuse
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TFIDF_PATH = os.path.join(BASE_DIR, "tfidf.joblib")
+BM25_PATH = os.path.join(BASE_DIR, "bm25.joblib")
 SCHEMES_PKL_PATH = os.path.join(BASE_DIR, "schemes.pkl")
 SCHEMES_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes.json")
 EXTRACTED_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes_extracted.json")
@@ -30,15 +32,17 @@ EXPAND = {
     "senior": "old age pension senior citizen", "disabled": "disability divyang pension",
     "business": "loan entrepreneur startup msme", "house": "housing home awas",
 }
-state = {"vec": None, "mat": None, "docs": None, "low": None, "schemes": [], "guides": {}, "source_to_id": {}}
+state = {"vec": None, "mat": None, "bm25": None, "docs": None, "low": None, "schemes": [], "guides": {}, "source_to_id": {}}
 resources = state  # backwards-compatible alias for tests and modules
 
 
 @asynccontextmanager
 async def lifespan(app):
     try:
-        print("Loading TF-IDF model and scheme documents...")
+        print("Loading retrieval indexes and scheme documents...")
         state["vec"], state["mat"] = joblib.load(TFIDF_PATH)
+        if os.path.exists(BM25_PATH):
+            state["bm25"] = joblib.load(BM25_PATH)
         with open(SCHEMES_PKL_PATH, "rb") as f:
             state["docs"] = pickle.load(f)
         state["low"] = [d["text"].lower() for d in state["docs"]]
@@ -56,7 +60,8 @@ async def lifespan(app):
                     if item.get("source_file") and item.get("id")
                 }
 
-        print(f"Server ready. Loaded {len(state['docs'])} documents and {len(state['schemes'])} scheme rules.")
+        mode = "bm25" if state["bm25"] is not None else "tfidf"
+        print(f"Server ready ({mode}). Loaded {len(state['docs'])} documents and {len(state['schemes'])} scheme rules.")
     except Exception as e:
         print("Failed to load search data:", e)
     yield
@@ -87,6 +92,7 @@ app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ([] if 
 
 class SearchRequest(BaseModel):
     profile: str = Field(min_length=3, max_length=1000)
+    mode: Optional[str] = Field(default=None, pattern=r"^(bm25|tfidf|hybrid)$")
 
 class EligibilityResponse(BaseModel):
     profile: UserProfile
@@ -105,15 +111,25 @@ class SchemeGuideResponse(BaseModel):
 @app.get("/health")
 def health():
     docs = state["docs"]
-    return {"status": "ok", "model_loaded": docs is not None,
-            "index_size": len(docs) if docs else 0}
+    return {
+        "status": "ok",
+        "model_loaded": docs is not None,
+        "bm25_loaded": state["bm25"] is not None,
+        "retrieval_mode": "bm25" if state["bm25"] is not None else "tfidf",
+        "index_size": len(docs) if docs else 0,
+    }
 
 
 @app.get("/ready")
 def ready():
     if state["docs"] is None or state["vec"] is None or not state["schemes"]:
         raise HTTPException(status_code=503, detail="Search index or scheme rules not ready")
-    return {"status": "ready", "index_size": len(state["docs"]), "schemes_loaded": len(state["schemes"])}
+    return {
+        "status": "ready",
+        "retrieval_mode": "bm25" if state["bm25"] is not None else "tfidf",
+        "index_size": len(state["docs"]),
+        "schemes_loaded": len(state["schemes"]),
+    }
 
 
 @app.post("/api/v1/search")
@@ -121,15 +137,26 @@ def search(req: SearchRequest):
     if state["docs"] is None or state["vec"] is None:
         raise HTTPException(503, "Search data not loaded")
     ql = req.profile.lower()
-    words = set(re.findall(r"[a-z]+", ql))
-    extra = " ".join(v for k, v in EXPAND.items() if k in words)
-    q = state["vec"].transform([f"{req.profile} {extra}"])
-    scores = (state["mat"] @ q.T).toarray().ravel()
-    for s_low, pat in STATE_PATTERNS:  # shortcut: only boosts, so central schemes still appear; upgrade to filters if needed
-        if s_low in ql:
-            mask = np.fromiter((bool(pat.search(t)) for t in state["low"]),
-                               dtype=bool, count=len(state["low"]))
-            scores = scores * np.where(mask, 2.0, 1.0)
+    expanded = expand_query(req.profile)
+
+    requested = req.mode or ("bm25" if state["bm25"] is not None else "tfidf")
+    if requested == "hybrid" and state["bm25"] is not None:
+        t_s = (state["mat"] @ state["vec"].transform([expanded]).T).toarray().ravel()
+        b_s = state["bm25"].scores(expanded)
+        scores = rrf_fuse(t_s, b_s, k=60, top_pool=100)
+        active_mode = "hybrid_rrf"
+    elif requested == "bm25" and state["bm25"] is not None:
+        scores = state["bm25"].scores(expanded)
+        active_mode = "bm25"
+    else:
+        q = state["vec"].transform([expanded])
+        scores = (state["mat"] @ q.T).toarray().ravel()
+        active_mode = "tfidf"
+
+    scores = apply_state_boost(scores, ql, state["low"], STATE_PATTERNS, boost=1.5)
+    max_s = float(scores.max()) if len(scores) else 0.0
+    if max_s > 1.0:
+        scores = scores / max_s
     matches, seen = [], set()
     for i in scores.argsort()[::-1]:
         if scores[i] <= 0 or len(matches) == 5:
@@ -144,7 +171,7 @@ def search(req: SearchRequest):
             scheme_id = state["source_to_id"].get(src_key.replace(" copy.pdf", ".pdf"))
         matches.append({"rank": len(matches) + 1, "score": round(float(scores[i]), 4),
                         "source": d["source"], "scheme_id": scheme_id, "preview": d["text"][:400]})
-    return {"query": req.profile, "matches": matches}
+    return {"query": req.profile, "retrieval_mode": active_mode, "matches": matches}
 
 
 @app.get("/api/v1/schemes/stats")
