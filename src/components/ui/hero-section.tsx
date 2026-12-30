@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -16,6 +16,35 @@ interface HeroSectionProps {
 }
 
 type Lang = 'en' | 'hi';
+
+const HERO_SLIDES = [
+  {
+    src: '/hero/schemeguide-hero.jpg',
+    alt: 'Diverse Indian citizens connected to government schemes across India',
+    desktopPos: 'object-[78%_48%]',
+    mobilePos: 'object-[72%_52%]',
+  },
+  {
+    src: '/hero/slide-2-agriculture.jpg',
+    alt: 'Indian farmer family exploring PM-KISAN, Crop Insurance, Soil Health Card, and Solar Pump schemes',
+    desktopPos: 'object-[80%_26%]',
+    mobilePos: 'object-[70%_42%]',
+  },
+  {
+    src: '/hero/slide-3-msme.jpg',
+    alt: 'Indian women entrepreneurs exploring Mudra Loan, PM Vishwakarma, Skill India, and PMEGP schemes',
+    desktopPos: 'object-[78%_32%]',
+    mobilePos: 'object-[68%_40%]',
+  },
+  {
+    src: '/hero/slide-4-farmer.jpg',
+    alt: 'Indian farmer inspecting lush green crops beside drip irrigation at sunrise',
+    desktopPos: 'object-[75%_14%]',
+    mobilePos: 'object-[68%_22%]',
+  },
+] as const;
+
+const SLIDE_INTERVAL_MS = 2000;
 
 const COPY = {
   en: {
@@ -81,7 +110,18 @@ export function HeroSection({
   onCheckEligibility,
 }: HeroSectionProps) {
   const [lang, setLang] = useState<Lang>('en');
+  const [slideIdx, setSlideIdx] = useState(0);
   const t = COPY[lang];
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, SLIDE_INTERVAL_MS);
+    return () => window.clearTimeout(id);
+  }, [slideIdx]);
 
   return (
     <>
@@ -183,30 +223,40 @@ export function HeroSection({
           className="pointer-events-none absolute -bottom-24 left-[8%] z-0 h-64 w-64 rounded-full bg-[#f59e0b] opacity-15 blur-[100px]"
         />
 
-        {/* Desktop full-bleed right-focused hero image (zero seams, clean sky) */}
+        {/* Desktop full-bleed 4-image crossfade slideshow (2s interval) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 hidden lg:block">
-          <img
-            src="/hero/schemeguide-hero.jpg"
-            alt=""
-            className="h-full w-full object-cover object-[78%_48%]"
-          />
+          {HERO_SLIDES.map((slide, idx) => (
+            <img
+              key={slide.src}
+              src={slide.src}
+              alt=""
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${slide.desktopPos} ${
+                idx === slideIdx ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          ))}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(90deg, rgba(248,250,252,0.90) 0%, rgba(248,250,252,0.74) 30%, rgba(248,250,252,0.22) 48%, rgba(248,250,252,0.0) 64%)',
+                'linear-gradient(90deg, rgba(248,250,252,0.95) 0%, rgba(248,250,252,0.86) 34%, rgba(248,250,252,0.28) 52%, rgba(248,250,252,0.0) 68%)',
             }}
           />
           <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#f8fafc] to-transparent" />
         </div>
 
-        {/* Mobile/Tablet top hero visual */}
+        {/* Mobile/Tablet top hero slideshow */}
         <div className="relative h-56 w-full overflow-hidden sm:h-72 lg:hidden">
-          <img
-            src="/hero/schemeguide-hero.jpg"
-            alt="Diverse Indian citizens — student, farmer, entrepreneur, senior, and schoolgirl — connected to government schemes"
-            className="h-full w-full object-cover object-[72%_52%]"
-          />
+          {HERO_SLIDES.map((slide, idx) => (
+            <img
+              key={slide.src}
+              src={slide.src}
+              alt={idx === slideIdx ? slide.alt : ''}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${slide.mobilePos} ${
+                idx === slideIdx ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          ))}
           <div
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#f8fafc] via-[#f8fafc]/70 to-transparent"
@@ -215,11 +265,30 @@ export function HeroSection({
           <button
             type="button"
             onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-            className="absolute right-4 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/80 px-3 py-1 text-xs font-semibold text-[#0B1F33] shadow-sm backdrop-blur-md sm:hidden"
+            className="absolute right-4 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/80 px-3 py-1 text-xs font-semibold text-[#0B1F33] shadow-sm backdrop-blur-md sm:hidden"
           >
             <Globe className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
             {lang === 'en' ? 'हिन्दी' : 'English'}
           </button>
+        </div>
+
+        {/* Slide indicator dots */}
+        <div
+          aria-label="Hero slideshow controls"
+          className="absolute bottom-4 right-6 z-20 hidden items-center gap-2 rounded-full border border-white/60 bg-white/65 px-3 py-1.5 shadow-sm backdrop-blur-md lg:flex"
+        >
+          {HERO_SLIDES.map((slide, idx) => (
+            <button
+              key={slide.src}
+              type="button"
+              onClick={() => setSlideIdx(idx)}
+              aria-label={`Show slide ${idx + 1} of ${HERO_SLIDES.length}`}
+              aria-current={idx === slideIdx ? 'true' : undefined}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                idx === slideIdx ? 'w-6 bg-[#047857]' : 'w-2 bg-[#0B1F33]/35 hover:bg-[#0B1F33]/60'
+              }`}
+            />
+          ))}
         </div>
 
         {/* Foreground Content Grid */}
