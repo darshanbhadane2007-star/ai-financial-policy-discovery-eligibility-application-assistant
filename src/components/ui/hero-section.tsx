@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link } from '../../lib/router';
+import { LANG_OPTIONS, useLanguage, type AppLang } from '../../lib/i18n';
 
 interface HeroSectionProps {
   isSignedIn: boolean;
@@ -14,8 +15,6 @@ interface HeroSectionProps {
   onSignOut: () => void;
   onCheckEligibility: (query?: string) => void;
 }
-
-type Lang = 'en' | 'hi';
 
 const HERO_SLIDES = [
   {
@@ -46,43 +45,6 @@ const HERO_SLIDES = [
 
 const SLIDE_INTERVAL_MS = 4000;
 
-const COPY = {
-  en: {
-    badge: 'AI-Powered Discovery • 4,695+ Schemes Indexed',
-    titleStart: 'Discover Government Schemes ',
-    titleAccent: 'You Are Eligible For',
-    titleEnd: '. Instantly.',
-    sub: 'SchemeGuide pairs AI-assisted search with deterministic rules to match Indian students, farmers, women entrepreneurs, and seniors with scholarships, subsidies, pensions, and social welfare benefits.',
-    cta: 'Check My Eligibility',
-    checkBtn: 'Check Eligibility',
-    nav: {
-      how: 'How It Works',
-      explore: 'Explore Schemes',
-      calc: 'Eligibility Calculator',
-      farmers: 'For Farmers',
-      scholarships: 'Scholarships',
-      faqs: 'FAQs',
-    },
-  },
-  hi: {
-    badge: 'AI-संचालित खोज • 4,695+ योजनाएँ सूचीबद्ध',
-    titleStart: 'उन सरकारी योजनाओं को खोजें ',
-    titleAccent: 'जिनके लिए आप पात्र हैं',
-    titleEnd: '। तुरंत।',
-    sub: 'SchemeGuide भारतीय छात्रों, किसानों, महिला उद्यमियों और वरिष्ठ नागरिकों को छात्रवृत्ति, सब्सिडी, पेंशन और कल्याण योजनाओं से सटीक नियमों के साथ तुरंत जोड़ता है।',
-    cta: 'मेरी पात्रता जांचें',
-    checkBtn: 'पात्रता जांचें',
-    nav: {
-      how: 'कैसे काम करता है',
-      explore: 'योजनाएँ देखें',
-      calc: 'पात्रता कैलकुलेटर',
-      farmers: 'किसानों के लिए',
-      scholarships: 'छात्रवृत्ति',
-      faqs: 'सामान्य प्रश्न',
-    },
-  },
-} as const;
-
 function SchemeGuideMark() {
   return (
     <svg
@@ -109,9 +71,12 @@ export function HeroSection({
   onSignOut,
   onCheckEligibility,
 }: HeroSectionProps) {
-  const [lang, setLang] = useState<Lang>('en');
+  const { lang, setLang, t } = useLanguage();
   const [slideIdx, setSlideIdx] = useState(0);
-  const t = COPY[lang];
+  const nextLang = () => {
+    const idx = LANG_OPTIONS.findIndex((o) => o.code === lang);
+    setLang(LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length].code);
+  };
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -156,11 +121,12 @@ export function HeroSection({
               <select
                 aria-label="Select language"
                 value={lang}
-                onChange={(e) => setLang(e.target.value as Lang)}
+                onChange={(e) => setLang(e.target.value as AppLang)}
                 className="appearance-none rounded-full border border-[#0B1F33]/15 bg-white/70 py-1.5 pl-8 pr-7 text-xs font-semibold text-[#0B1F33] backdrop-blur-sm transition hover:border-[#2563EB]/40 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30"
               >
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
+                {LANG_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>{opt.native}</option>
+                ))}
               </select>
               <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#0B1F33]/60" aria-hidden="true" />
             </label>
@@ -172,14 +138,14 @@ export function HeroSection({
                   onClick={() => onCheckEligibility()}
                   className="rounded-full border border-white/60 bg-gradient-to-r from-[#2563EB] to-[#0F766E] px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(37,99,235,0.28)] transition hover:-translate-y-0.5 hover:shadow-lg sm:text-sm"
                 >
-                  Dashboard
+                  {t.nav.dashboard}
                 </button>
                 <button
                   type="button"
                   onClick={onSignOut}
                   className="rounded-full px-2.5 py-2 text-xs font-semibold text-[#0B1F33] transition hover:text-[#2563EB] sm:text-sm"
                 >
-                  Sign out
+                  {t.nav.signOut}
                 </button>
               </>
             ) : (
@@ -189,14 +155,14 @@ export function HeroSection({
                   onClick={onSignIn}
                   className="rounded-full px-3 py-2 text-xs font-semibold text-[#0B1F33] transition hover:bg-white/60 hover:text-[#2563EB] sm:text-sm"
                 >
-                  Sign in
+                  {t.nav.signIn}
                 </button>
                 <button
                   type="button"
                   onClick={() => onCheckEligibility()}
                   className="hidden rounded-full border border-[#0F766E]/25 bg-white/70 px-4 py-2 text-xs font-semibold text-[#0B1F33] shadow-[0_4px_16px_rgba(15,118,110,0.16)] backdrop-blur-md transition hover:-translate-y-0.5 hover:border-[#2563EB]/40 hover:shadow-[0_6px_22px_rgba(37,99,235,0.22)] sm:inline-flex sm:text-sm"
                 >
-                  {t.checkBtn}
+                  {t.nav.checkEligibility}
                 </button>
               </>
             )}
@@ -262,14 +228,15 @@ export function HeroSection({
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#f8fafc] via-[#f8fafc]/60 to-transparent"
           />
-          {/* Mobile language toggle */}
+          {/* Mobile language switcher (cycles English → हिन्दी → मराठी → தமிழ்) */}
           <button
             type="button"
-            onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+            onClick={nextLang}
+            aria-label="Switch language"
             className="absolute right-4 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/80 px-3 py-1 text-xs font-semibold text-[#0B1F33] shadow-sm backdrop-blur-md sm:hidden"
           >
             <Globe className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
-            {lang === 'en' ? 'हिन्दी' : 'English'}
+            {LANG_OPTIONS.find((o) => o.code === lang)?.native}
           </button>
 
           {/* Mobile slide dots */}
@@ -322,7 +289,7 @@ export function HeroSection({
               className="sg-float inline-flex items-center gap-2 rounded-full border border-[#2563EB]/25 bg-white/70 px-4 py-1.5 text-xs font-semibold text-[#1e40af] shadow-[0_6px_20px_rgba(37,99,235,0.10)] backdrop-blur-md sm:text-sm"
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" aria-hidden="true" />
-              <span>{t.badge}</span>
+              <span>{t.hero.badge}</span>
             </motion.div>
 
             {/* Headline */}
@@ -332,11 +299,11 @@ export function HeroSection({
               transition={{ duration: 0.5, delay: 0.2 }}
               className="mt-5 font-display text-3xl font-bold leading-[1.12] tracking-tight text-[#0B1F33] sm:text-4xl lg:text-[48px]"
             >
-              {t.titleStart}
+              {t.hero.titleStart}
               <span className="bg-gradient-to-r from-[#2563EB] to-[#0F766E] bg-clip-text text-transparent">
-                {t.titleAccent}
+                {t.hero.titleAccent}
               </span>
-              {t.titleEnd}
+              {t.hero.titleEnd}
             </motion.h1>
 
             {/* Subheadline */}
@@ -346,7 +313,7 @@ export function HeroSection({
               transition={{ duration: 0.5, delay: 0.3 }}
               className="mt-5 max-w-xl text-sm leading-relaxed text-[#334155] sm:text-base"
             >
-              {t.sub}
+              {t.hero.sub}
             </motion.p>
 
             {/* Primary Actions */}
@@ -361,7 +328,7 @@ export function HeroSection({
                 onClick={() => onCheckEligibility()}
                 className="sg-sheen inline-flex items-center gap-2 rounded-[14px] bg-gradient-to-r from-[#2563EB] to-[#0F766E] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(37,99,235,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:from-[#1d4ed8] hover:to-[#115e59] hover:shadow-[0_12px_28px_rgba(15,118,110,0.32)]"
               >
-                <span>{isSignedIn ? 'Dashboard' : t.cta}</span>
+                <span>{isSignedIn ? t.nav.dashboard : t.hero.cta}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <a
