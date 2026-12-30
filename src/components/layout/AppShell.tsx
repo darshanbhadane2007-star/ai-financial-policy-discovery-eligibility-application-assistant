@@ -1,37 +1,71 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Bell,
+  BookOpen,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  FileCheck2,
+  FolderLock,
+  HelpCircle,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Scale,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sun,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
 import { Link, useLocation, useNavigate } from '../../lib/router';
-import { useCase } from '../../lib/context/CaseContext';
 import { useAuth } from '../../lib/context/AuthContext';
 import { LANG_OPTIONS, useLanguage, type AppLang } from '../../lib/i18n';
+import { useTheme } from '../../lib/theme';
+import {
+  fetchNotifications,
+  loadCompareIds,
+  queryCatalogSchemes,
+  type CatalogScheme,
+} from '../../lib/saasApi';
 import { Icon, cx } from '../ui';
-import { DecisionBadge } from '../domain/decision';
-import type { Decision } from '../../lib/types';
-import { LayoutDashboard, FileText, BookOpen, Scale, ShieldCheck } from 'lucide-react';
-import { LiquidNavbar, NimbusIcons, type LiquidNavItem } from '../ui/liquid-glass-navbar';
 
-const LIQUID_NAV_ITEMS: LiquidNavItem[] = [
-  { label: 'Dashboard', icon: NimbusIcons.home, fx: 'glow', href: '/dashboard' },
-  { label: 'Schemes', icon: NimbusIcons.globe, fx: 'spin', href: '/assessment/case-2025-0417/schemes' },
-  { label: 'Reviews', icon: NimbusIcons.plane, fx: 'plane', href: '/reviews' },
-  { label: 'Payments', icon: NimbusIcons.user, fx: 'wave', href: '/payment/history' },
+const NAV_PRIMARY = [
+  { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+  { to: '/discover', label: 'Scheme Discovery', icon: Compass },
+  { to: '/eligibility', label: 'Eligibility Assessment', icon: ShieldCheck },
+  { to: '/compare', label: 'Compare Schemes', icon: Scale },
+  { to: '/applications', label: 'My Applications', icon: FileCheck2 },
+  { to: '/guide', label: 'Application Guide', icon: BookOpen },
+  { to: '/vault', label: 'Document Vault', icon: FolderLock },
+  { to: '/saved', label: 'Saved Schemes', icon: Bookmark },
 ];
 
-const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: 'home' },
-  { to: '/assessment/case-2025-0417/schemes', label: 'Schemes', icon: 'layers' },
-  { to: '/reviews', label: 'Needs review', icon: 'flag', badge: 1 },
-  { to: '/payment/history', label: 'Payments', icon: 'fileText' },
-  { to: '/settings', label: 'Settings', icon: 'gear' },
+const NAV_SECONDARY = [
+  { to: '/notifications', label: 'Notifications', icon: Bell },
+  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/settings?tab=support', label: 'Help & Support', icon: HelpCircle },
 ];
 
 export function Wordmark({ compact }: { compact?: boolean }) {
   return (
-    <Link to="/dashboard" className="flex items-center gap-2.5">
-      <img src="/logo.svg" alt="SchemeGuide Logo" className="h-8 w-8 rounded-[8px] object-contain shadow-[var(--shadow-card)]" />
+    <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
+      <img
+        src="/logo.svg"
+        alt="SchemeGuide"
+        className="h-8 w-8 shrink-0 rounded-lg border border-border bg-white object-contain p-0.5"
+      />
       {!compact && (
-        <span className="leading-tight">
-          <span className="block font-display text-[15px] font-bold text-ink">SchemeGuide</span>
-          <span className="block text-[10px] font-medium uppercase tracking-wider text-faint">Civic-tech · FIN-03</span>
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-[14px] font-semibold tracking-tight text-foreground">
+            SchemeGuide
+          </span>
+          <span className="block truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Benefits Intelligence
+          </span>
         </span>
       )}
     </Link>
@@ -40,189 +74,391 @@ export function Wordmark({ compact }: { compact?: boolean }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useLocation();
-  const { t } = useLanguage();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('schemeguide_sidebar') === 'collapsed';
+    } catch {
+      return false;
+    }
+  });
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [compareCount, setCompareCount] = useState(() => loadCompareIds().length);
 
-  const navLabels: Record<string, string> = {
-    '/dashboard': t.shell.dashboard,
-    '/assessment/case-2025-0417/schemes': t.shell.schemes,
-    '/reviews': t.shell.reviews,
-    '/payment/history': t.shell.payments,
-    '/settings': t.shell.settings,
+  useEffect(() => {
+    try {
+      localStorage.setItem('schemeguide_sidebar', collapsed ? 'collapsed' : 'open');
+    } catch {
+      // ignore
+    }
+  }, [collapsed]);
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifs = () => {
+      fetchNotifications(user)
+        .then((rows) => {
+          if (active) setUnreadCount(rows.filter((r) => !r.read).length);
+        })
+        .catch(() => {});
+    };
+    const loadCmp = () => setCompareCount(loadCompareIds().length);
+    loadNotifs();
+    loadCmp();
+    window.addEventListener('schemeguide_notifications_change', loadNotifs);
+    window.addEventListener('schemeguide_compare_change', loadCmp);
+    return () => {
+      active = false;
+      window.removeEventListener('schemeguide_notifications_change', loadNotifs);
+      window.removeEventListener('schemeguide_compare_change', loadCmp);
+    };
+  }, [user, path]);
+
+  const userDisplayName =
+    user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Citizen';
+  const userEmail = user?.email || '';
+  const userInitials = userDisplayName
+    .split(' ')
+    .map((n: string) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const renderNavItem = (
+    n: { to: string; label: string; icon: typeof LayoutDashboard },
+    isCompact: boolean
+  ) => {
+    const isSupport = n.to.includes('tab=support');
+    const isActive = isSupport
+      ? path === '/settings' && window.location.search.includes('tab=support')
+      : n.to === '/settings'
+        ? path === '/settings' && !window.location.search.includes('tab=support')
+        : path === n.to || (n.to !== '/dashboard' && path.startsWith(n.to + '/'));
+    const IconComp = n.icon;
+    const badge =
+      n.to === '/notifications' && unreadCount > 0
+        ? unreadCount
+        : n.to === '/compare' && compareCount > 0
+          ? compareCount
+          : null;
+
+    return (
+      <Link
+        key={n.to}
+        to={n.to}
+        onClick={() => setMobileOpen(false)}
+        title={isCompact ? n.label : undefined}
+        className={cx(
+          'group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
+          isCompact && 'justify-center px-2',
+          isActive
+            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+            : 'text-foreground/75 hover:bg-secondary hover:text-foreground'
+        )}
+      >
+        <IconComp
+          className={cx(
+            'h-4 w-4 shrink-0',
+            isActive
+              ? 'text-emerald-700 dark:text-emerald-300'
+              : 'text-muted-foreground group-hover:text-foreground'
+          )}
+        />
+        {!isCompact && <span className="flex-1 truncate">{n.label}</span>}
+        {!isCompact && badge !== null && (
+          <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+            {badge}
+          </span>
+        )}
+      </Link>
+    );
   };
 
-  const NavList = () => (
-    <nav className="flex flex-col gap-1">
-      {NAV.map((n) => {
-        const isActive =
-          path === n.to ||
-          (n.label === 'Schemes' && path.includes('/schemes')) ||
-          (n.label === 'Needs review' && path.startsWith('/reviews'));
-        return (
-          <Link
-            key={n.to}
-            to={n.to}
-            onClick={() => setMobileOpen(false)}
-            className={cx(
-              'group flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-medium transition-colors',
-              isActive ? 'bg-brand-050 text-brand' : 'text-ink-700 hover:bg-surface-sunken',
-            )}
-          >
-            <Icon name={n.icon} size={18} className={isActive ? 'text-brand' : 'text-faint group-hover:text-ink'} />
-            <span className="flex-1">{navLabels[n.to] || n.label}</span>
-            {n.badge && (
-              <span className="rounded-full bg-review-050 px-1.5 text-[11px] font-semibold text-review">{n.badge}</span>
-            )}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
   return (
-    <div className="min-h-screen">
-      {/* Sidebar (desktop) */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
-        <div className="px-2">
-          <Wordmark />
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Desktop Sidebar */}
+      <aside
+        className={cx(
+          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border/60 bg-sidebar transition-[width] duration-200 lg:flex',
+          collapsed ? 'w-[72px]' : 'w-64'
+        )}
+      >
+        <div className={cx('flex h-16 items-center border-b border-border/40 px-4', collapsed ? 'justify-center px-2' : 'justify-between')}>
+          <Wordmark compact={collapsed} />
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              aria-label="Collapse sidebar"
+              className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
         </div>
-        <div className="mt-8 flex-1">
-          <NavList />
-        </div>
-        <div className="rounded-[var(--radius)] border border-line bg-surface-sunken p-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-            <Icon name="shield" size={13} className="text-accent" /> {t.shell.evidenceTitle}
+        {collapsed && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              aria-label="Expand sidebar"
+              className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            {t.shell.evidenceBody}
-          </p>
+        )}
+
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+          <nav className="flex flex-col gap-0.5" aria-label="Primary navigation">
+            {!collapsed && (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Workspace
+              </p>
+            )}
+            {NAV_PRIMARY.map((n) => renderNavItem(n, collapsed))}
+          </nav>
+
+          <nav className="flex flex-col gap-0.5" aria-label="Account navigation">
+            {!collapsed && (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Account
+              </p>
+            )}
+            {NAV_SECONDARY.map((n) => renderNavItem(n, collapsed))}
+          </nav>
+        </div>
+
+        {/* User profile footer */}
+        <div className="border-t border-border/40 p-3">
+          <div className={cx('flex items-center gap-2.5 rounded-lg p-1.5', collapsed && 'justify-center')}>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+              {userInitials}
+            </span>
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-foreground">{userDisplayName}</p>
+                {userEmail && <p className="truncate text-[11px] text-muted-foreground">{userEmail}</p>}
+              </div>
+            )}
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut();
+                  navigate('/');
+                }}
+                aria-label="Sign out"
+                title="Sign out"
+                className="rounded-md p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </aside>
 
-      {/* Mobile drawer */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-[color:var(--color-ink)]/40" onClick={() => setMobileOpen(false)} />
-          <aside className="fp-drawer-in absolute inset-y-0 left-0 w-72 bg-surface px-4 py-5">
-            <Wordmark />
-            <div className="mt-8">
-              <NavList />
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-[1px]" onClick={() => setMobileOpen(false)} />
+          <aside className="relative flex h-full w-72 flex-col border-r border-border/60 bg-sidebar">
+            <div className="flex h-16 items-center justify-between border-b border-border/40 px-4">
+              <Wordmark />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close menu"
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+              <nav className="flex flex-col gap-0.5">{NAV_PRIMARY.map((n) => renderNavItem(n, false))}</nav>
+              <nav className="flex flex-col gap-0.5">{NAV_SECONDARY.map((n) => renderNavItem(n, false))}</nav>
             </div>
           </aside>
         </div>
       )}
 
-      {/* Main column */}
-      <div className="lg:pl-64">
-        <TopBar onMenu={() => setMobileOpen(true)} />
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+      {/* Main content */}
+      <div className={cx('transition-[padding] duration-200', collapsed ? 'lg:pl-[72px]' : 'lg:pl-64')}>
+        <TopBar onMenu={() => setMobileOpen(true)} unreadCount={unreadCount} />
+        <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );
 }
 
-function TopBar({ onMenu }: { onMenu: () => void }) {
+function TopBar({ onMenu, unreadCount }: { onMenu: () => void; unreadCount: number }) {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { lang, setLang, t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
 
   const userDisplayName =
-    user?.user_metadata?.full_name ||
-    user?.email?.split('@')[0] ||
-    'Applicant';
-
+    user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Citizen';
   const userInitials = userDisplayName
     .split(' ')
     .map((n: string) => n[0])
     .join('')
-    .substring(0, 2)
+    .slice(0, 2)
     .toUpperCase();
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/');
-  };
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-[color:var(--color-surface)]/85 px-4 backdrop-blur sm:px-6 lg:px-8">
-      <button onClick={onMenu} className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken lg:hidden" aria-label="Open menu">
-        <Icon name="menu" />
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/50 bg-background/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <button
+        type="button"
+        onClick={onMenu}
+        className="rounded-md p-2 text-foreground/80 hover:bg-secondary lg:hidden"
+        aria-label="Open menu"
+      >
+        <Menu className="h-5 w-5" />
       </button>
       <div className="lg:hidden">
         <Wordmark compact />
       </div>
 
-      {/* Liquid glass nav — replaces the shifting dropdown on desktop */}
-      <div className="ml-6 hidden md:flex">
-        <LiquidNavbar items={LIQUID_NAV_ITEMS} tone="light" compact={false} />
-      </div>
-
-      {/* Global scheme search */}
-      <div className="ml-4 flex flex-1 justify-center px-1">
+      {/* Global Search across live 4,699 catalog */}
+      <div className="flex flex-1 justify-start">
         <SchemeSearch />
       </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
         <select
           aria-label="Select application language"
           value={lang}
           onChange={(e) => setLang(e.target.value as AppLang)}
-          className="hidden rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none sm:inline-flex"
+          className="hidden h-9 rounded-lg border border-border/60 bg-background px-2.5 text-xs font-medium text-foreground focus:border-emerald-600 focus:outline-none sm:inline-flex"
         >
           {LANG_OPTIONS.map((opt) => (
-            <option key={opt.code} value={opt.code}>{opt.native}</option>
+            <option key={opt.code} value={opt.code}>
+              {opt.native}
+            </option>
           ))}
         </select>
-        <button className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken" aria-label="Notifications">
-          <Icon name="bell" />
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background text-foreground/80 transition hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800"
+          >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
-        <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-050 text-xs font-semibold text-accent">
-            {userInitials}
-          </span>
-          <span className="hidden text-sm font-medium text-ink sm:inline">
-            {userDisplayName}
-          </span>
-        </div>
-        <button
-          onClick={handleSignOut}
-          className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken"
-          aria-label={t.nav.signOut}
-          title={t.nav.signOut}
+
+        <Link
+          to="/notifications"
+          aria-label="Notifications"
+          className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background text-foreground/80 transition hover:bg-secondary hover:text-foreground"
         >
-          <Icon name="logout" />
-        </button>
+          <Bell className="h-4 w-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </Link>
+
+        {/* User profile dropdown */}
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-expanded={menuOpen}
+            className="flex h-9 items-center gap-2 rounded-lg border border-border/60 bg-background px-2 text-xs font-medium text-foreground transition hover:bg-secondary"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+              {userInitials}
+            </span>
+            <span className="hidden max-w-[120px] truncate sm:inline">{userDisplayName}</span>
+          </button>
+
+          {menuOpen && (
+            <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-xl border border-border/70 bg-popover p-1.5 shadow-[var(--shadow-lift)]">
+              <div className="border-b border-border/50 px-2.5 py-2">
+                <p className="truncate text-xs font-semibold text-foreground">{userDisplayName}</p>
+                {user?.email && <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); navigate('/settings'); }}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground hover:bg-secondary"
+              >
+                <UserIcon className="h-3.5 w-3.5 text-muted-foreground" /> Profile & Settings
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); navigate('/payment/history'); }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground hover:bg-secondary"
+              >
+                <FileCheck2 className="h-3.5 w-3.5 text-muted-foreground" /> Payment Receipts
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setMenuOpen(false);
+                  await signOut();
+                  navigate('/');
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+              >
+                <LogOut className="h-3.5 w-3.5" /> {t.nav.signOut}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
 }
 
-/* Global scheme search — live dropdown with keyboard nav + ⌘K */
+/* Global scheme search — debounced against all 4,699 Supabase rows + ⌘K */
 export function SchemeSearch() {
-  const { activeCase } = useCase();
   const navigate = useNavigate();
-  const { t } = useLanguage();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState<CatalogScheme[]>([]);
   const [active, setActive] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => {
-    const schemes = activeCase?.schemes ?? [];
-    const term = q.trim().toLowerCase();
-    const decisionOf = (id: string): Decision | undefined =>
-      activeCase?.evaluations.find((e) => e.schemeId === id)?.decision;
-    const list = term
-      ? schemes.filter((s) =>
-          [s.name, s.ministry, s.category, s.purpose, s.schemeId].some((f) => f.toLowerCase().includes(term)),
-        )
-      : schemes;
-    return list.slice(0, 6).map((s) => ({ s, decision: decisionOf(s.schemeId) }));
-  }, [q, activeCase]);
+  useEffect(() => {
+    if (!open || !q.trim()) {
+      setItems([]);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await queryCatalogSchemes({ q: q.trim(), limit: 6 });
+        setItems(res.items);
+        setActive(0);
+      } catch {
+        setItems([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [q, open]);
 
-  useEffect(() => setActive(0), [q]);
-
-  // Close on outside click
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
@@ -231,7 +467,6 @@ export function SchemeSearch() {
     return () => window.removeEventListener('mousedown', onClick);
   }, []);
 
-  // ⌘K / Ctrl+K to focus
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -245,77 +480,110 @@ export function SchemeSearch() {
   }, []);
 
   const go = (schemeId: string) => {
-    if (!activeCase) return;
     setOpen(false);
     setQ('');
-    navigate(`/assessment/${activeCase.caseId}/schemes/${schemeId}`);
+    navigate(`/guide?scheme=${encodeURIComponent(schemeId)}`);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!open) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-    else if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active].s.schemeId); }
-    else if (e.key === 'Escape') { setOpen(false); inputRef.current?.blur(); }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((a) => Math.min(a + 1, Math.max(items.length - 1, 0)));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (items[active]) go(items[active].scheme_id);
+      else if (q.trim()) {
+        setOpen(false);
+        navigate(`/discover?q=${encodeURIComponent(q.trim())}`);
+      }
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+      inputRef.current?.blur();
+    }
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full max-w-2xl">
-      <div className={cx(
-        'flex items-center gap-2 rounded-full border bg-surface px-3.5 py-2 transition-colors',
-        open ? 'border-brand ring-2 ring-[color:var(--color-brand)]/15' : 'border-line hover:border-line-strong',
-      )}>
-        <Icon name="search" size={16} className="shrink-0 text-faint" />
+    <div ref={wrapRef} className="relative w-full max-w-md">
+      <div
+        className={cx(
+          'flex h-9 items-center gap-2 rounded-lg border bg-background px-3 transition-colors',
+          open ? 'border-emerald-600 ring-2 ring-emerald-600/15' : 'border-border/60 hover:border-border'
+        )}
+      >
+        <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <input
           ref={inputRef}
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={t.shell.searchPlaceholder}
-          aria-label="Search schemes"
-          className="w-full bg-transparent text-sm text-ink placeholder:text-faint focus:outline-none"
+          placeholder="Search 4,699 schemes, ministries..."
+          aria-label="Global scheme search"
+          className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
-        <kbd className="hidden shrink-0 rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-faint sm:block">⌘K</kbd>
+        <kbd className="hidden shrink-0 rounded border border-border/70 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 sm:block">
+          ⌘K
+        </kbd>
       </div>
 
-      {open && (
-        <div className="fp-fade-in absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-[var(--radius)] border border-line bg-surface shadow-[var(--shadow-lift)]">
-          <p className="border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
-            {q.trim() ? `${results.length} match${results.length === 1 ? '' : 'es'}` : 'Matched schemes'}
+      {open && q.trim().length > 0 && (
+        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 overflow-hidden rounded-xl border border-border/70 bg-popover shadow-[var(--shadow-lift)]">
+          <p className="border-b border-border/50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {loading ? 'Searching catalog…' : `${items.length} quick result${items.length === 1 ? '' : 's'}`}
           </p>
-          {results.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted">No schemes match “{q}”.</p>
+          {!loading && items.length === 0 ? (
+            <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+              No matches for “{q}”. Press Enter to search Discovery.
+            </div>
           ) : (
-            <ul className="max-h-80 overflow-y-auto py-1">
-              {results.map(({ s, decision }, i) => (
-                <li key={s.schemeId}>
+            <ul className="max-h-72 overflow-y-auto py-1">
+              {items.map((s, i) => (
+                <li key={s.scheme_id}>
                   <button
+                    type="button"
                     onMouseEnter={() => setActive(i)}
-                    onMouseDown={(e) => { e.preventDefault(); go(s.schemeId); }}
-                    onClick={() => go(s.schemeId)}
+                    onMouseDown={(e) => { e.preventDefault(); go(s.scheme_id); }}
                     className={cx(
-                      'flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors',
-                      i === active ? 'bg-brand-050' : 'hover:bg-surface-sunken',
+                      'flex w-full items-start justify-between gap-3 px-3 py-2 text-left transition-colors',
+                      i === active ? 'bg-emerald-50 dark:bg-emerald-500/15' : 'hover:bg-secondary'
                     )}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-ink">{s.name}</span>
-                      <span className="block truncate text-xs text-muted">{s.ministry} · {s.category}</span>
+                      <span className="block truncate text-xs font-medium text-foreground">{s.name}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {s.ministry || s.category || 'Government Scheme'}
+                      </span>
                     </span>
-                    {decision && <DecisionBadge decision={decision} />}
+                    <span className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {s.category === 'National Scheme' ? 'National' : 'State'}
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setOpen(false);
+              navigate(`/discover?q=${encodeURIComponent(q.trim())}`);
+            }}
+            className="flex w-full items-center justify-between border-t border-border/50 px-3 py-2 text-[11px] font-medium text-emerald-700 hover:bg-secondary dark:text-emerald-300"
+          >
+            <span>Open full results in Scheme Discovery</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-/* Page header helper */
+/* Reusable PageHeader with breadcrumbs */
 export function PageHeader({
   title,
   subtitle,
@@ -330,31 +598,31 @@ export function PageHeader({
   return (
     <div className="mb-6">
       {breadcrumbs && (
-        <nav className="mb-2 flex items-center gap-1.5 text-sm text-muted">
+        <nav className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground" aria-label="Breadcrumb">
           {breadcrumbs.map((b, i) => (
             <span key={i} className="flex items-center gap-1.5">
               {b.to ? (
-                <Link to={b.to} className="hover:text-brand">{b.label}</Link>
+                <Link to={b.to} className="hover:text-foreground">{b.label}</Link>
               ) : (
-                <span className="text-ink-700">{b.label}</span>
+                <span className="font-medium text-foreground">{b.label}</span>
               )}
-              {i < breadcrumbs.length - 1 && <Icon name="chevron" size={13} className="text-faint" />}
+              {i < breadcrumbs.length - 1 && <ChevronRight className="h-3 w-3 opacity-60" />}
             </span>
           ))}
         </nav>
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-ink">{title}</h1>
-          {subtitle && <p className="mt-1 max-w-2xl text-sm text-muted">{subtitle}</p>}
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          {subtitle && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{subtitle}</p>}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </div>
   );
 }
 
-/* Workflow stepper for the assessment flow */
+/* Legacy assessment workflow stepper (kept for /assessment/* routes) */
 const STEPS = [
   { key: 'upload', label: 'Upload' },
   { key: 'processing', label: 'Processing' },
@@ -365,32 +633,35 @@ export function Stepper({ current, caseId }: { current: string; caseId: string }
   const navigate = useNavigate();
   const curIdx = STEPS.findIndex((s) => s.key === current);
   return (
-    <ol className="mb-6 flex items-center gap-2 overflow-x-auto rounded-[var(--radius)] border border-line bg-surface p-2">
+    <ol className="mb-6 flex items-center gap-2 overflow-x-auto rounded-xl border border-border/60 bg-card p-2">
       {STEPS.map((s, i) => {
         const done = i < curIdx;
         const active = i === curIdx;
         return (
           <li key={s.key} className="flex flex-1 items-center gap-2">
             <button
+              type="button"
               onClick={() => done && navigate(`/assessment/${caseId}/${s.key}`)}
               className={cx(
-                'flex flex-1 items-center gap-2 rounded-[8px] px-3 py-2 text-sm transition-colors',
-                active && 'bg-brand-050 font-semibold text-brand',
-                done && 'text-ink-700 hover:bg-surface-sunken',
-                !active && !done && 'text-faint',
+                'flex flex-1 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
+                active && 'bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+                done && 'text-foreground hover:bg-secondary',
+                !active && !done && 'text-muted-foreground'
               )}
             >
-              <span className={cx(
-                'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                done && 'bg-pass text-white',
-                active && 'bg-brand text-white',
-                !active && !done && 'border border-line-strong text-faint',
-              )}>
+              <span
+                className={cx(
+                  'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                  done && 'bg-emerald-600 text-white',
+                  active && 'bg-emerald-700 text-white',
+                  !active && !done && 'border border-border text-muted-foreground'
+                )}
+              >
                 {done ? <Icon name="check" size={13} /> : i + 1}
               </span>
               <span className="whitespace-nowrap">{s.label}</span>
             </button>
-            {i < STEPS.length - 1 && <Icon name="chevron" size={14} className="shrink-0 text-faint" />}
+            {i < STEPS.length - 1 && <Icon name="chevron" size={14} className="shrink-0 text-muted-foreground" />}
           </li>
         );
       })}
