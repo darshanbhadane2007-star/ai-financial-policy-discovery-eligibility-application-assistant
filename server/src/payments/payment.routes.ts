@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
 import { requireAuth } from '../middleware/auth';
 import {
@@ -7,6 +8,7 @@ import {
   createRazorpayOrder,
   verifyPaymentSignature,
   processWebhook,
+  reconcilePendingPayments,
   getUserPaymentHistory,
 } from './payment.service';
 
@@ -48,7 +50,8 @@ paymentRouter.get('/applications/:id/quote', requireAuth, async (req: Request, r
     const quote = await getQuoteForApplication(applicationId, userId);
     res.json(quote);
   } catch (err) {
-    res.status(404).json({ error: (err as Error).message });
+    console.warn('Quote lookup failed:', (err as Error).message);
+    res.status(404).json({ error: 'Service quote not found or access denied' });
   }
 });
 
@@ -60,7 +63,8 @@ paymentRouter.post('/quotes/:id/approve', requireAuth, async (req: Request, res:
     const quote = await approveServiceQuote(quoteId, userId);
     res.json(quote);
   } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
+    console.warn('Quote approval failed:', (err as Error).message);
+    res.status(400).json({ error: 'Unable to approve quote' });
   }
 });
 
@@ -72,8 +76,8 @@ paymentRouter.post('/quotes/:id/approve', requireAuth, async (req: Request, res:
 paymentRouter.post('/payments/create-order', requireAuth, async (req: Request, res: Response) => {
   try {
     const { quoteId } = req.body || {};
-    if (!quoteId) {
-      res.status(400).json({ error: 'quoteId is required' });
+    if (!quoteId || typeof quoteId !== 'string') {
+      res.status(400).json({ error: 'Valid quoteId is required' });
       return;
     }
 
@@ -81,7 +85,8 @@ paymentRouter.post('/payments/create-order', requireAuth, async (req: Request, r
     const orderData = await createRazorpayOrder(quoteId, userId);
     res.status(201).json(orderData);
   } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
+    console.warn('Payment order creation failed:', (err as Error).message);
+    res.status(400).json({ error: 'Unable to create payment order' });
   }
 });
 
@@ -108,7 +113,32 @@ paymentRouter.post('/payments/verify', requireAuth, async (req: Request, res: Re
 
     res.json({ success: true, receipt });
   } catch (err) {
-    res.status(400).json({ success: false, error: (err as Error).message });
+    console.warn('Payment verification failed:', (err as Error).message);
+    res.status(400).json({ success: false, error: 'Payment verification failed' });
+  }
+});
+
+// POST /api/v1/payments/reconcile (cron/admin only via timing-safe RECONCILE_SECRET)
+paymentRouter.post('/payments/reconcile', async (req: Request, res: Response) => {
+  const configuredSecret = process.env.RECONCILE_SECRET || '';
+  if (!configuredSecret) {
+    res.status(503).json({ error: 'Reconciliation endpoint is not configured' });
+    return;
+  }
+  const provided = String(req.headers['x-reconcile-secret'] || '');
+  const expectedBuf = Buffer.from(configuredSecret, 'utf8');
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  try {
+    const rawMins = Number(req.body?.maxAgeMinutes ?? 30);
+    const result = await reconcilePendingPayments(Number.isFinite(rawMins) ? rawMins : 30);
+    res.json({ status: 'ok', ...result });
+  } catch (err) {
+    console.error('Reconciliation failed:', (err as Error).message);
+    res.status(500).json({ error: 'Reconciliation failed' });
   }
 });
 
@@ -143,7 +173,8 @@ export async function handleWebhookRoute(req: Request, res: Response): Promise<v
     const result = await processWebhook(rawBody, signature);
     res.json({ status: 'ok', ...result });
   } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
+    console.warn('Webhook rejected:', (err as Error).message);
+    res.status(400).json({ error: 'Webhook verification or processing failed' });
   }
 }
 
