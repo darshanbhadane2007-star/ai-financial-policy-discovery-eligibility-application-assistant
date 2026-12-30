@@ -224,7 +224,7 @@ export async function queryCatalogSchemes(
 
   const search = opts.q?.trim();
   if (search) {
-    const safe = search.replace(/[,()%*]/g, ' ').trim();
+    const safe = search.replace(/[,()%*_\\."]/g, ' ').trim();
     if (safe) {
       q = q.or(`name.ilike.%${safe}%,ministry.ilike.%${safe}%,purpose.ilike.%${safe}%,benefit_summary.ilike.%${safe}%`);
     }
@@ -305,6 +305,7 @@ export function clearCompareIds() {
 }
 
 // ─── Saved Schemes ──────────────────────────────────────────────────────────
+const scopedKey = (base: string, user: User | null) => `${base}:${user?.id || 'anon'}`;
 const SAVED_KEY = 'schemeguide_saved_v2';
 export async function fetchSavedSchemes(user: User | null): Promise<SavedScheme[]> {
   if (isRealSupabaseUser(user)) {
@@ -316,7 +317,7 @@ export async function fetchSavedSchemes(user: User | null): Promise<SavedScheme[
     if (error) throw error;
     return (data ?? []) as SavedScheme[];
   }
-  return lsGet<SavedScheme[]>(SAVED_KEY, []);
+  return lsGet<SavedScheme[]>(scopedKey(SAVED_KEY, user), []);
 }
 
 export async function toggleSavedScheme(
@@ -561,7 +562,11 @@ export async function toggleVaultConsent(user: User, docId: string, consentReuse
 }
 
 export async function deleteVaultDocument(user: User, doc: VaultDocument): Promise<void> {
-  await supabase.storage.from('document-vault').remove([doc.storage_path]);
+  if (!doc.storage_path.startsWith(`${user.id}/`) || /(^|\/)\.\.(\/|$)/.test(doc.storage_path)) {
+    throw new Error('Invalid document storage path.');
+  }
+  const { error: rmErr } = await supabase.storage.from('document-vault').remove([doc.storage_path]);
+  if (rmErr) throw rmErr;
   const { error } = await supabase
     .from('user_vault_documents')
     .delete()
@@ -591,16 +596,18 @@ export async function createNotification(
   input: { kind: NotificationKind; title: string; body: string; scheme_id?: string | null }
 ): Promise<void> {
   if (isRealSupabaseUser(user)) {
-    await supabase.from('user_notifications').insert({
+    const { error } = await supabase.from('user_notifications').insert({
       user_id: user!.id,
       kind: input.kind,
       title: input.title,
       body: input.body,
       scheme_id: input.scheme_id ?? null,
     });
+    if (error) throw error;
   } else {
-    const cur = lsGet<UserNotification[]>(NOTIF_KEY, []);
-    lsSet(NOTIF_KEY, [
+    const key = scopedKey(NOTIF_KEY, user);
+    const cur = lsGet<UserNotification[]>(key, []);
+    lsSet(key, [
       { id: crypto.randomUUID(), ...input, scheme_id: input.scheme_id ?? null, read: false, created_at: new Date().toISOString() },
       ...cur,
     ].slice(0, 50));
@@ -610,27 +617,33 @@ export async function createNotification(
 
 export async function markNotificationRead(user: User | null, id: string, read = true): Promise<void> {
   if (isRealSupabaseUser(user)) {
-    await supabase.from('user_notifications').update({ read }).eq('user_id', user!.id).eq('id', id);
+    const { error } = await supabase.from('user_notifications').update({ read }).eq('user_id', user!.id).eq('id', id);
+    if (error) throw error;
   } else {
-    lsSet(NOTIF_KEY, lsGet<UserNotification[]>(NOTIF_KEY, []).map((n) => (n.id === id ? { ...n, read } : n)));
+    const key = scopedKey(NOTIF_KEY, user);
+    lsSet(key, lsGet<UserNotification[]>(key, []).map((n) => (n.id === id ? { ...n, read } : n)));
   }
   window.dispatchEvent(new Event('schemeguide_notifications_change'));
 }
 
 export async function markAllNotificationsRead(user: User | null): Promise<void> {
   if (isRealSupabaseUser(user)) {
-    await supabase.from('user_notifications').update({ read: true }).eq('user_id', user!.id).eq('read', false);
+    const { error } = await supabase.from('user_notifications').update({ read: true }).eq('user_id', user!.id).eq('read', false);
+    if (error) throw error;
   } else {
-    lsSet(NOTIF_KEY, lsGet<UserNotification[]>(NOTIF_KEY, []).map((n) => ({ ...n, read: true })));
+    const key = scopedKey(NOTIF_KEY, user);
+    lsSet(key, lsGet<UserNotification[]>(key, []).map((n) => ({ ...n, read: true })));
   }
   window.dispatchEvent(new Event('schemeguide_notifications_change'));
 }
 
 export async function deleteNotification(user: User | null, id: string): Promise<void> {
   if (isRealSupabaseUser(user)) {
-    await supabase.from('user_notifications').delete().eq('user_id', user!.id).eq('id', id);
+    const { error } = await supabase.from('user_notifications').delete().eq('user_id', user!.id).eq('id', id);
+    if (error) throw error;
   } else {
-    lsSet(NOTIF_KEY, lsGet<UserNotification[]>(NOTIF_KEY, []).filter((n) => n.id !== id));
+    const key = scopedKey(NOTIF_KEY, user);
+    lsSet(key, lsGet<UserNotification[]>(key, []).filter((n) => n.id !== id));
   }
   window.dispatchEvent(new Event('schemeguide_notifications_change'));
 }
