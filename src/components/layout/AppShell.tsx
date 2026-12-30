@@ -12,26 +12,24 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Scale,
   Search,
   Settings,
   ShieldCheck,
-  Sun,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import { LANG_OPTIONS, useLanguage, type AppLang } from '../../lib/i18n';
-import { useTheme } from '../../lib/theme';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import {
   fetchNotifications,
   loadCompareIds,
   queryCatalogSchemes,
   type CatalogScheme,
 } from '../../lib/saasApi';
-import { Icon, cx } from '../ui';
+import { Icon, cx, useToast } from '../ui';
 
 const NAV_PRIMARY = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -76,6 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useLocation();
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const pushToast = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -109,10 +108,41 @@ export function AppShell({ children }: { children: ReactNode }) {
     loadCmp();
     window.addEventListener('schemeguide_notifications_change', loadNotifs);
     window.addEventListener('schemeguide_compare_change', loadCmp);
+
+    // Real-time Supabase channel for scheme catalog updates & user notifications
+    const channel = isSupabaseConfigured
+      ? supabase
+          .channel('sg-realtime-bell')
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'scheme_updates' },
+            (payload) => {
+              const row = payload.new as { scheme_name?: string; change_type?: string };
+              if (active) {
+                setUnreadCount((c) => c + 1);
+                pushToast({
+                  msg: `Scheme ${row.change_type === 'added' ? 'added' : 'updated'}: ${row.scheme_name || 'Catalog updated'}`,
+                  tone: 'info',
+                });
+                window.dispatchEvent(new Event('schemeguide_scheme_updates_change'));
+              }
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'user_notifications' },
+            () => {
+              loadNotifs();
+            }
+          )
+          .subscribe()
+      : null;
+
     return () => {
       active = false;
       window.removeEventListener('schemeguide_notifications_change', loadNotifs);
       window.removeEventListener('schemeguide_compare_change', loadCmp);
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [user, path]);
 
@@ -298,7 +328,6 @@ function TopBar({ onMenu, unreadCount }: { onMenu: () => void; unreadCount: numb
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { lang, setLang, t } = useLanguage();
-  const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -351,16 +380,6 @@ function TopBar({ onMenu, unreadCount }: { onMenu: () => void; unreadCount: numb
             </option>
           ))}
         </select>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-background text-foreground/80 transition hover:bg-zinc-100 hover:text-foreground dark:hover:bg-zinc-800"
-          >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
 
         <Link
           to="/notifications"
