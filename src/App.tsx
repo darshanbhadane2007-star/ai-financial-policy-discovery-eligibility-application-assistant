@@ -21,6 +21,7 @@ import { SchemeDetail } from './pages/SchemeDetail';
 import { Reviews } from './pages/Reviews';
 import { Guidance } from './pages/Guidance';
 import { PaymentHistoryPage } from './pages/PaymentHistoryPage';
+import { AdminPaymentsPage } from './pages/AdminPaymentsPage';
 import { Settings } from './pages/Settings';
 import { LiquidNavbarDemo } from './pages/LiquidNavbarDemo';
 import { PeakChartDemo } from './pages/PeakChartDemo';
@@ -61,6 +62,7 @@ const SHELL_ROUTES = [
   { path: '/assessment/:id/guidance', element: <Guidance /> },
   { path: '/reviews', element: <Reviews /> },
   { path: '/payment/history', element: <PaymentHistoryPage /> },
+  { path: '/admin/payments', element: <AdminPaymentsPage /> },
   { path: '/settings', element: <Settings /> },
   ...(import.meta.env.DEV
     ? [
