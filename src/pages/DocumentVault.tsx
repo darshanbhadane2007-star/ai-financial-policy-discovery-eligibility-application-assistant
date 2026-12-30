@@ -101,10 +101,10 @@ export function DocumentVault() {
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="h-4 w-4 accent-emerald-700" />
                 <span>Allow reuse across my future assessments</span>
               </label>
-              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-medium text-white hover:bg-emerald-800">
+              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-medium text-white hover:bg-emerald-800 focus-within:ring-2 focus-within:ring-emerald-600 focus-within:ring-offset-2">
                 <UploadCloud className="h-4 w-4" />
                 <span>{uploading ? 'Uploading…' : 'Upload PDF / Image (max 10 MB)'}</span>
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={handleUpload} disabled={uploading} className="hidden" />
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={handleUpload} disabled={uploading} className="sr-only" />
               </label>
             </div>
             <p className="mt-3 text-[11px] text-muted-foreground">
