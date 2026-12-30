@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell, CheckCheck, Radio, Trash2 } from 'lucide-react';
 import { Link } from '../lib/router';
 import { useAuth } from '../lib/context/AuthContext';
+import { isRealSupabaseUser } from '../lib/settingsApi';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   deleteNotification,
@@ -43,9 +44,10 @@ export function Notifications() {
     window.addEventListener('schemeguide_notifications_change', loadPersonal);
     window.addEventListener('schemeguide_scheme_updates_change', loadUpdates);
 
+    const realUser = isRealSupabaseUser(user);
     const channel = isSupabaseConfigured
       ? supabase
-          .channel('sg-notifications-page-live')
+          .channel(`sg-notifications-page-live-${realUser ? user!.id : 'anon'}`)
           .on(
             'postgres_changes',
             { event: 'INSERT', schema: 'public', table: 'scheme_updates' },
@@ -56,9 +58,11 @@ export function Notifications() {
           )
           .on(
             'postgres_changes',
-            { event: 'INSERT', schema: 'public', table: 'user_notifications' },
+            realUser
+              ? { event: 'INSERT', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user!.id}` }
+              : { event: 'INSERT', schema: 'public', table: 'user_notifications' },
             () => {
-              loadPersonal();
+              if (realUser) loadPersonal();
             }
           )
           .subscribe((status) => {
