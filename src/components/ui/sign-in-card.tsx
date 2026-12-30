@@ -5,10 +5,18 @@ import { useNavigate } from '../../lib/router';
 import { useAuth } from '../../lib/context/AuthContext';
 import {
   GOOGLE_CLIENT_ID,
+  createGoogleNoncePair,
   isSupabaseConfigured,
   resendConfirmationEmail,
   sendPasswordResetEmail,
 } from '../../lib/supabase';
+
+function formatAuthError(msg: string): string {
+  if (/provider is not enabled|unsupported provider/i.test(msg)) {
+    return 'Google sign-in is not enabled in Supabase yet. Enable Google under Supabase Dashboard → Authentication → Providers → Google, or sign in with email above.';
+  }
+  return msg;
+}
 import { HeroSection } from './hero-section';
 import { LandingSections } from './landing-sections';
 import { cx } from './index';
@@ -20,6 +28,7 @@ declare global {
         id?: {
           initialize: (cfg: {
             client_id: string;
+            nonce?: string;
             callback: (res: { credential?: string }) => void;
           }) => void;
           renderButton: (el: HTMLElement, opts: Record<string, string | number>) => void;
@@ -195,7 +204,7 @@ export function SignInCard() {
     try {
       const { error } = await signInWithGoogle();
       if (error) {
-        setAuthError(error.message);
+        setAuthError(formatAuthError(error.message));
         setIsLoading(false);
       } else if (!isSupabaseConfigured) {
         navigate('/dashboard');
@@ -211,10 +220,15 @@ export function SignInCard() {
     if (!isModalOpen || !GOOGLE_CLIENT_ID) return;
     let cancelled = false;
 
-    const initGis = () => {
+    const initGis = async () => {
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
+      const { rawNonce, hashedNonce } = isSupabaseConfigured
+        ? await createGoogleNoncePair()
+        : { rawNonce: undefined, hashedNonce: undefined };
       if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
+        ...(hashedNonce ? { nonce: hashedNonce } : {}),
         callback: async (response) => {
           if (!response.credential) {
             setAuthError('Google sign-in returned no credential.');
@@ -222,9 +236,10 @@ export function SignInCard() {
           }
           setIsLoading(true);
           setAuthError(null);
-          const { error } = await signInWithGoogleCredential(response.credential);
+          setAuthNotice(null);
+          const { error } = await signInWithGoogleCredential(response.credential, rawNonce);
           if (error) {
-            setAuthError(error.message);
+            setAuthError(formatAuthError(error.message));
             setIsLoading(false);
           } else {
             navigate('/dashboard', { replace: true });
