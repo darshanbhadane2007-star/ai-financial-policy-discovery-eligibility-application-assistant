@@ -188,7 +188,17 @@ export type ApplicationStatus =
 
 export type QuoteStatus = 'ISSUED' | 'APPROVED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
 
-export type PaymentStatus = 'CREATED' | 'AUTHORIZED' | 'CAPTURED' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus =
+  | 'CREATED'
+  | 'PENDING'
+  | 'AUTHORIZED'
+  | 'CAPTURED'
+  | 'FAILED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED'
+  | 'PARTIALLY_REFUNDED';
+
+export type RefundStatus = 'NONE' | 'PENDING' | 'PARTIALLY_REFUNDED' | 'REFUNDED' | 'FAILED';
 
 export interface QuoteItem {
   description: string;
@@ -227,37 +237,65 @@ export interface PaymentRecord {
   applicationId: string;
   quoteId: string;
   userId: string;
+  serviceId?: string;
+  internalOrderRef?: string;
   gateway: string;
-  razorpayOrderId?: string;
+  razorpayOrderId: string;
   razorpayPaymentId?: string;
-  youpiPaymentId?: string;
-  checkoutUrl?: string;
-  upiUri?: string;
-  utr?: string;
   amountPaise: number;
   currency: string;
+  providerStatus?: string;
   status: PaymentStatus;
+  refundStatus: RefundStatus;
+  refundedAmountPaise: number;
+  razorpaySignatureVerified: boolean;
+  mode: 'test' | 'live';
+  receiptNumber?: string;
   paymentMethod?: string;
   verifiedAt?: string;
   capturedAt?: string;
+  orderPaidAt?: string;
   failureReason?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RefundRecord {
+  id: string;
+  paymentId: string;
+  razorpayRefundId?: string;
+  razorpayPaymentId?: string;
+  amountPaise: number;
+  currency: string;
+  status: 'PENDING' | 'PROCESSED' | 'FAILED';
+  reason?: string;
+  idempotencyKey?: string;
+  initiatedBy: string;
+  providerStatus?: string;
+  errorMessage?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface PaymentReceipt {
   paymentId: string;
+  receiptNumber?: string;
   orderId: string;
+  razorpayOrderId: string;
   razorpayPaymentId?: string;
-  youpiPaymentId?: string;
-  utr?: string;
   amountPaise: number;
   amountInr: string;
   currency: string;
   paymentStatus: PaymentStatus;
+  providerStatus?: string;
+  refundStatus: RefundStatus;
+  refundedAmountPaise: number;
+  mode: 'test' | 'live';
   applicationStatus: ApplicationStatus;
   schemeId: string;
   schemeName?: string;
+  paymentMethod?: string;
   paidAt: string;
   customerName?: string;
   customerEmail?: string;
