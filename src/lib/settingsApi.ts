@@ -37,7 +37,6 @@ export interface UserPreferencesRecord {
   preferredLanguage: PreferredLanguage;
   preferredState: string;
   preferredCategories: string[];
-  preferredUpiVpa: string;
   dashboardCompact: boolean;
   reduceMotion: boolean;
   highContrast: boolean;
@@ -105,7 +104,6 @@ export const defaultPreferences = (userId: string): UserPreferencesRecord => ({
   preferredLanguage: 'en',
   preferredState: 'All India',
   preferredCategories: [],
-  preferredUpiVpa: '',
   dashboardCompact: false,
   reduceMotion: false,
   highContrast: false,
@@ -134,15 +132,6 @@ export function isRealSupabaseUser(user: User | null): boolean {
 }
 
 // Validation helpers (shared across UI before save)
-export function validateUpiVpa(vpa: string): string | null {
-  const trimmed = vpa.trim();
-  if (!trimmed) return null;
-  if (!/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(trimmed)) {
-    return 'Enter a valid UPI ID (e.g., name@okaxis, 9876543210@ybl).';
-  }
-  return null;
-}
-
 export function validateProfile(p: UserProfileRecord): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!p.fullName.trim() || p.fullName.trim().length < 2) {
@@ -262,7 +251,6 @@ export async function fetchUserPreferences(user: User): Promise<UserPreferencesR
         preferredLanguage: (data.preferred_language as PreferredLanguage) || 'en',
         preferredState: data.preferred_state || 'All India',
         preferredCategories: Array.isArray(data.preferred_categories) ? data.preferred_categories : [],
-        preferredUpiVpa: data.preferred_upi_vpa || '',
         dashboardCompact: Boolean(data.dashboard_compact),
         reduceMotion: Boolean(data.reduce_motion),
         highContrast: Boolean(data.high_contrast),
@@ -294,7 +282,6 @@ export async function saveUserPreferences(user: User, prefs: UserPreferencesReco
         preferred_language: payload.preferredLanguage,
         preferred_state: payload.preferredState,
         preferred_categories: payload.preferredCategories,
-        preferred_upi_vpa: payload.preferredUpiVpa.trim(),
         dashboard_compact: payload.dashboardCompact,
         reduce_motion: payload.reduceMotion,
         high_contrast: payload.highContrast,
