@@ -96,7 +96,7 @@ export function PaymentHistoryPage() {
                       <div className="text-base font-bold text-ink">
                         {formatPaiseToInr(payment.amountPaise)}
                       </div>
-                      <div className="text-xs text-muted">Via Razorpay</div>
+                      <div className="text-xs text-muted">Via YouPI (UPI)</div>
                     </div>
 
                     <Button
@@ -151,13 +151,13 @@ export function PaymentHistoryPage() {
                 <span className="font-mono font-medium text-ink">{selectedPayment.id}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Razorpay Order ID:</span>
+                <span className="text-muted">Order ID:</span>
                 <span className="font-mono font-medium text-ink">{selectedPayment.razorpayOrderId}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Razorpay Payment ID:</span>
+                <span className="text-muted">Gateway Payment ID:</span>
                 <span className="font-mono font-medium text-ink">
-                  {selectedPayment.razorpayPaymentId || 'N/A'}
+                  {selectedPayment.youpiPaymentId || selectedPayment.razorpayPaymentId || 'N/A'}
                 </span>
               </div>
               <div className="flex justify-between">
