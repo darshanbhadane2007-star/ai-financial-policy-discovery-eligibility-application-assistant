@@ -309,14 +309,17 @@ Deno.serve(async (req: Request) => {
     }
 
     if (req.method === "GET" && path === "/api/v1/schemes") {
-      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 200);
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 200).replace(/[,()%*_\\."]/g, " ").trim();
       const stateFilter = (url.searchParams.get("state") ?? "").trim().toLowerCase().slice(0, 100);
-      const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") ?? 24) || 24));
-      const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
+      const rawLimit = Number(url.searchParams.get("limit") ?? 24);
+      const rawOffset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Math.max(1, Math.min(100, Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : 24));
+      const offset = Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0);
 
       let query = supabase
         .from("schemes")
         .select("scheme_id, name, ministry, category, application_url, official_source, criteria", { count: "exact" })
+        .order("scheme_id", { ascending: true })
         .range(offset, offset + limit - 1);
       if (q) query = query.or(`name.ilike.%${q}%,scheme_id.ilike.%${q}%,category.ilike.%${q}%`);
       const { data, count, error } = await query;
@@ -341,12 +344,17 @@ Deno.serve(async (req: Request) => {
     // Guide endpoint — strictly maps each field from its TRUE semantic column
     const guideMatch = path.match(/^\/api\/v1\/schemes\/([^/]+)\/guide$/);
     if (req.method === "GET" && guideMatch) {
-      const schemeId = decodeURIComponent(guideMatch[1]);
-      const [{ data, error }, { data: docRows }] = await Promise.all([
+      let schemeId = "";
+      try {
+        schemeId = decodeURIComponent(guideMatch[1]).trim().slice(0, 160);
+      } catch {
+        return json({ error: "Invalid scheme id encoding" }, 400, reqId);
+      }
+      const [{ data, error }, { data: docRows, error: docError }] = await Promise.all([
         supabase.from("schemes").select("*").eq("scheme_id", schemeId).maybeSingle(),
         supabase.from("required_documents").select("id, name, mandatory, source_rule").eq("scheme_id", schemeId),
       ]);
-      if (error) return json({ error: "Failed to fetch guide" }, 500, reqId);
+      if (error || docError) return json({ error: "Failed to fetch guide" }, 500, reqId);
       if (!data) return json({ error: `Scheme '${schemeId}' not found` }, 404, reqId);
 
       const docsFromTable = Array.isArray(docRows) && docRows.length > 0
@@ -370,14 +378,23 @@ Deno.serve(async (req: Request) => {
 
     // Full-catalog PostgreSQL FTS search via search_schemes_fts RPC (zero 500-row cap)
     if (req.method === "POST" && path === "/api/v1/search") {
-      const body = await req.json().catch(() => null) as { profile?: string } | null;
-      const profile = (body?.profile ?? "").trim();
+      const body = await req.json().catch(() => null) as { profile?: unknown } | null;
+      if (typeof body?.profile !== "string") {
+        return json({ error: "profile must be a string between 3 and 1000 characters" }, 422, reqId);
+      }
+      const profile = body.profile.trim();
       if (profile.length < 3 || profile.length > 1000) {
         return json({ error: "profile must be between 3 and 1000 characters" }, 422, reqId);
       }
 
       const ql = profile.toLowerCase();
-      const detectedState = STATES.find((st) => ql.includes(st.toLowerCase())) ?? null;
+      const detectedState = STATES.find((st) =>
+        new RegExp(`\\b${st.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(ql)
+      ) ?? null;
+      const words = (ql.match(/[a-z0-9]+/g) ?? []).filter((w) => w.length > 1);
+      if (words.length === 0) {
+        return json({ query: profile, retrieval_mode: "postgres_fts_ts_rank_cd", detected_state: detectedState, matches: [] }, 200, reqId);
+      }
       const ftsQuery = expandFtsQuery(profile);
 
       const { data, error } = await supabase.rpc("search_schemes_fts", {
@@ -416,8 +433,20 @@ Deno.serve(async (req: Request) => {
     // Full-catalog deterministic eligibility evaluation (paginated, zero 500-row cap)
     if (req.method === "POST" && path === "/api/v1/eligibility") {
       const profile = (await req.json().catch(() => null)) as UserProfile | null;
-      if (!profile || typeof profile !== "object") {
+      if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
         return json({ error: "Invalid profile payload" }, 422, reqId);
+      }
+      if (profile.age !== undefined && profile.age !== null && (!Number.isInteger(profile.age) || profile.age < 0 || profile.age > 120)) {
+        return json({ error: "age must be an integer between 0 and 120" }, 422, reqId);
+      }
+      if (profile.annual_income !== undefined && profile.annual_income !== null && (typeof profile.annual_income !== "number" || !Number.isFinite(profile.annual_income) || profile.annual_income < 0)) {
+        return json({ error: "annual_income must be a non-negative number" }, 422, reqId);
+      }
+      if (profile.landholding_acres !== undefined && profile.landholding_acres !== null && (typeof profile.landholding_acres !== "number" || !Number.isFinite(profile.landholding_acres) || profile.landholding_acres < 0)) {
+        return json({ error: "landholding_acres must be a non-negative number" }, 422, reqId);
+      }
+      if (profile.disability_percentage !== undefined && profile.disability_percentage !== null && (!Number.isInteger(profile.disability_percentage) || profile.disability_percentage < 0 || profile.disability_percentage > 100)) {
+        return json({ error: "disability_percentage must be an integer between 0 and 100" }, 422, reqId);
       }
       const schemes = await fetchAllSchemesForEligibility(supabase);
       const order: Record<string, number> = { eligible: 0, unknown: 1, not_eligible: 2 };
