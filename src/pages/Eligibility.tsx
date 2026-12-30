@@ -440,6 +440,7 @@ export function Eligibility() {
             <input
               value={queryFilter}
               onChange={(e) => setQueryFilter(e.target.value)}
+              aria-label="Filter evaluated schemes"
               placeholder="Filter evaluated schemes..."
               className="h-9 w-full rounded-lg border border-border/70 bg-background px-3 text-xs text-foreground sm:w-64"
             />
@@ -512,6 +513,7 @@ export function Eligibility() {
                       </button>
                       <button
                         type="button"
+                        aria-expanded={isOpen}
                         onClick={() => toggleEvidence(r.scheme_id)}
                         className="inline-flex items-center gap-1 rounded-md bg-secondary px-2.5 py-1.5 text-[11px] font-medium text-foreground hover:bg-secondary/80"
                       >
