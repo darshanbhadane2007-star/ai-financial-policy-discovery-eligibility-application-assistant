@@ -42,4 +42,22 @@ describe('Express Core & Payments API', () => {
     expect(typeof res.body).toBe('string');
     expect(res.body).toContain('₹');
   });
+
+  it('requires auth on core routes when NODE_ENV=production and sets CSP header', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const res = await request(app).get('/api/v1/cases');
+      expect(res.status).toBe(401);
+      expect(res.headers['content-security-policy']).toContain("default-src 'none'");
+
+      const revRes = await request(app).get('/api/v1/reviews');
+      expect(revRes.status).toBe(401);
+
+      const jobRes = await request(app).post('/api/v1/jobs').send({ caseId: 'case-2025-0417' });
+      expect(jobRes.status).toBe(401);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
 });
