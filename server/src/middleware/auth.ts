@@ -5,6 +5,7 @@ export interface AuthUser {
   id: string;
   email?: string;
   role?: string;
+  appRole?: string;
 }
 
 declare global {
@@ -89,9 +90,19 @@ async function verifyWithSupabaseAuth(token: string): Promise<AuthUser | null> {
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { id?: string; email?: string; role?: string };
+    const data = (await res.json()) as {
+      id?: string;
+      email?: string;
+      role?: string;
+      app_metadata?: { role?: string };
+    };
     if (!data.id) return null;
-    return { id: data.id, email: data.email, role: data.role || 'authenticated' };
+    return {
+      id: data.id,
+      email: data.email,
+      role: data.role || 'authenticated',
+      appRole: typeof data.app_metadata?.role === 'string' ? data.app_metadata.role : undefined,
+    };
   } catch {
     return null;
   } finally {
@@ -131,10 +142,15 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   if (jwtSecret) {
     const payload = verifyHs256Jwt(token, jwtSecret);
     if (payload) {
+      const appMeta =
+        payload.app_metadata && typeof payload.app_metadata === 'object'
+          ? (payload.app_metadata as Record<string, unknown>)
+          : undefined;
       req.user = {
         id: payload.sub,
         email: typeof payload.email === 'string' ? payload.email : undefined,
         role: typeof payload.role === 'string' ? payload.role : 'authenticated',
+        appRole: typeof appMeta?.role === 'string' ? appMeta.role : undefined,
       };
       return next();
     }
@@ -150,4 +166,31 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   res.status(401).json({ error: 'Unauthorized: Unable to verify bearer token' });
+}
+
+export function isAdminUser(user?: AuthUser): boolean {
+  if (!user) return false;
+  if (user.appRole === 'admin' || user.role === 'service_role') return true;
+  const allowlist = (process.env.ADMIN_USER_IDS || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return allowlist.includes(user.id);
+}
+
+/**
+ * Restricts administrative endpoints (refunds, payment dashboard overview).
+ * Never trusts user-editable user_metadata; only JWT app_metadata.role,
+ * service_role, or server-configured ADMIN_USER_IDS.
+ */
+export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  if (!req.user) {
+    res.status(401).json({ error: 'Unauthorized: Authentication required' });
+    return;
+  }
+  if (!isAdminUser(req.user)) {
+    res.status(403).json({ error: 'Forbidden: Administrator access required' });
+    return;
+  }
+  next();
 }
