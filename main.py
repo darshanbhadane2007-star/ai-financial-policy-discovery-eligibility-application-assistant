@@ -74,6 +74,8 @@ async def security_and_no_store(request, call_next):
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.url.path.startswith("/api/"):
+        r.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return r
 
 is_prod = os.getenv("ENV", os.getenv("APP_ENV", "dev")).lower() == "production"
