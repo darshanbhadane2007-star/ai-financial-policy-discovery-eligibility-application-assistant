@@ -6,6 +6,7 @@ import cors from 'cors';
 import { pool, closePool } from './db';
 
 import { getCase, listCases, getEvaluation, listReviews, makeJob, tickJob, currency } from './api';
+import { requireAuth } from './middleware/auth';
 import { paymentRouter, handleWebhookRoute } from './payments/payment.routes';
 
 const app = express();
@@ -18,8 +19,12 @@ app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   next();
 });
+
+const requireAuthInProd: express.RequestHandler = (req, res, next) =>
+  process.env.NODE_ENV === 'production' ? void requireAuth(req, res, next) : next();
 
 // Lightweight sliding-window rate limiter (per IP + route bucket)
 const rateBuckets = new Map<string, number[]>();
@@ -82,7 +87,7 @@ app.get('/health', async (_req, res) => {
 // ---------------------------------------------------------------------------
 
 // GET /api/v1/cases/:case_id
-app.get('/api/v1/cases/:caseId', async (req, res) => {
+app.get('/api/v1/cases/:caseId', requireAuthInProd, async (req, res) => {
   try {
     const result = await getCase(req.params.caseId);
     res.json(result);
@@ -92,7 +97,7 @@ app.get('/api/v1/cases/:caseId', async (req, res) => {
 });
 
 // GET /api/v1/cases
-app.get('/api/v1/cases', async (_req, res) => {
+app.get('/api/v1/cases', requireAuthInProd, async (_req, res) => {
   try {
     const result = await listCases();
     res.json(result);
@@ -106,7 +111,7 @@ app.get('/api/v1/cases', async (_req, res) => {
 // ---------------------------------------------------------------------------
 
 // GET /api/v1/evaluations/:schemeId
-app.get('/api/v1/evaluations/:schemeId', async (req, res) => {
+app.get('/api/v1/evaluations/:schemeId', requireAuthInProd, async (req, res) => {
   try {
     const result = await getEvaluation(req.params.schemeId);
     if (!result) return res.status(404).json({ error: 'Evaluation not found' });
@@ -121,7 +126,7 @@ app.get('/api/v1/evaluations/:schemeId', async (req, res) => {
 // ---------------------------------------------------------------------------
 
 // GET /api/v1/reviews
-app.get('/api/v1/reviews', async (_req, res) => {
+app.get('/api/v1/reviews', requireAuthInProd, async (_req, res) => {
   try {
     const result = await listReviews();
     res.json(result);
@@ -135,7 +140,7 @@ app.get('/api/v1/reviews', async (_req, res) => {
 // ---------------------------------------------------------------------------
 
 // POST /api/v1/jobs — makeJob
-app.post('/api/v1/jobs', rateLimit('jobs', 30, 60_000), async (req, res) => {
+app.post('/api/v1/jobs', requireAuthInProd, rateLimit('jobs', 30, 60_000), async (req, res) => {
   try {
     const { caseId } = req.body || {};
     const result = makeJob(caseId || 'case-2025-0417');
@@ -146,7 +151,7 @@ app.post('/api/v1/jobs', rateLimit('jobs', 30, 60_000), async (req, res) => {
 });
 
 // POST /api/v1/jobs/:jobId/tick — tickJob
-app.post('/api/v1/jobs/:jobId/tick', rateLimit('jobs', 60, 60_000), async (req, res) => {
+app.post('/api/v1/jobs/:jobId/tick', requireAuthInProd, rateLimit('jobs', 60, 60_000), async (req, res) => {
   try {
     const { job } = req.body || {};
     if (!job) return res.status(400).json({ error: 'Job payload required' });
