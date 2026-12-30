@@ -108,6 +108,9 @@ export interface SchemeEligibilityResult {
   scheme_id: string;
   scheme_name: string;
   status: 'eligible' | 'not_eligible' | 'unknown';
+  scheme_level?: 'national' | 'state';
+  states?: string[];
+  category?: string;
   reasons: string[];
   missing_info: string[];
   source: string;
