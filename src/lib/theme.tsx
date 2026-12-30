@@ -1,7 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 
-export type ThemeMode = 'light' | 'dark';
-const STORAGE_KEY = 'schemeguide_theme';
+export type ThemeMode = 'light';
 
 interface ThemeContextValue {
   theme: ThemeMode;
@@ -15,29 +14,19 @@ const ThemeContext = createContext<ThemeContextValue>({
   toggleTheme: () => {},
 });
 
+/** Light-only theme provider; clears any previously persisted dark mode preference. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
-
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.remove('dark');
     try {
-      localStorage.setItem(STORAGE_KEY, theme);
+      localStorage.removeItem('schemeguide_theme');
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
-  }, [theme]);
-
-  const setTheme = (next: ThemeMode) => setThemeState(next);
-  const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme: 'light', setTheme: () => {}, toggleTheme: () => {} }}>
       {children}
     </ThemeContext.Provider>
   );
