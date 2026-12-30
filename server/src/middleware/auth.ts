@@ -36,6 +36,7 @@ function verifyHs256Jwt(token: string, secret: string): Record<string, any> | nu
   } catch {
     return null;
   }
+  if (!header || typeof header !== 'object' || !payload || typeof payload !== 'object') return null;
   if (header.alg !== 'HS256') return null;
 
   const expectedSig = crypto
