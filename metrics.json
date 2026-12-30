@@ -11,7 +11,7 @@
   "tfidf_size_mb": 5.09,
   "schemes_pkl_size_mb": 8.65,
   "retrieval_hit_at_5": 1.0,
-  "retrieval_avg_latency_ms": 3.94,
+  "retrieval_avg_latency_ms": 5.07,
   "classifier_target": "eligible_restricted_count > 118 (median, rule-derived synthetic profiles)",
   "accuracy": 0.7942,
   "precision": 0.7834,
@@ -19,5 +19,41 @@
   "f1": 0.7957,
   "train_samples": 4800,
   "test_samples": 1200,
-  "elapsed_sec": 6.15
+  "elapsed_sec": 6.15,
+  "bm25_size_mb": 1.71,
+  "retrieval_mode": "bm25",
+  "retrieval_precision_at_5": 1.0,
+  "retrieval_mrr_at_5": 1.0,
+  "retrieval_ndcg_at_5": 1.0,
+  "retrieval_comparison": [
+    {
+      "mode": "tfidf",
+      "queries": 20,
+      "hit_at_5": 1.0,
+      "precision_at_5": 0.95,
+      "mrr_at_5": 0.975,
+      "ndcg_at_5": 0.9522,
+      "avg_latency_ms": 13.31
+    },
+    {
+      "mode": "bm25",
+      "queries": 20,
+      "hit_at_5": 1.0,
+      "precision_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "ndcg_at_5": 1.0,
+      "avg_latency_ms": 5.07
+    },
+    {
+      "mode": "hybrid_rrf",
+      "queries": 20,
+      "hit_at_5": 1.0,
+      "precision_at_5": 0.99,
+      "mrr_at_5": 1.0,
+      "ndcg_at_5": 0.9893,
+      "avg_latency_ms": 7.16
+    }
+  ],
+  "classifier_is_synthetic_only": true,
+  "classifier_used_in_production": false
 }
