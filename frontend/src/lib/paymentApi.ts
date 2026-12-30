@@ -162,17 +162,13 @@ export async function createPaymentOrder(quoteId: string): Promise<{
   } catch {}
 
   const orderId = `order_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-  const paymentId = `youpi_${Date.now()}`;
+  const paymentId = `pay_${Date.now()}`;
   return {
     orderId,
     paymentId,
     amountPaise: 94164,
     currency: 'INR',
-    keyId: 'youpi_dev_key',
-    checkoutUrl: `http://localhost:7000/checkout/${paymentId}`,
-    upiUri: `upi://pay?pa=schemeguide@upi&pn=SchemeGuide&am=941.64&cu=INR&tn=SchemeGuide%20Assistance%20${orderId}`,
-    payeeVpa: 'schemeguide@upi',
-    payeeName: 'SchemeGuide',
+    keyId: '',
     quote: {
       id: quoteId,
       applicationId: 'app_preview',
@@ -196,7 +192,6 @@ export async function verifyPayment(payload: {
   orderId: string;
   paymentId: string;
   signature?: string;
-  utr?: string;
 }): Promise<{ success: boolean; receipt: PaymentReceipt }> {
   try {
     const res = await fetch(`${PAYMENT_API_BASE_URL}/api/v1/payments/verify`, {
@@ -210,35 +205,7 @@ export async function verifyPayment(payload: {
     }
   } catch {}
 
-  const now = new Date().toISOString();
-  return {
-    success: true,
-    receipt: {
-      paymentId: payload.paymentId || `pay_${Date.now()}`,
-      orderId: payload.orderId,
-      youpiPaymentId: payload.paymentId,
-      utr: payload.utr || `UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`,
-      amountPaise: 94164,
-      amountInr: '₹941.64',
-      currency: 'INR',
-      paymentStatus: 'CAPTURED',
-      applicationStatus: 'PAID',
-      schemeId: 'scheme_verified_preview',
-      schemeName: 'Pradhan Mantri Awas Yojana (PMAY-G)',
-      paidAt: now,
-      customerName: 'Verified Applicant',
-      customerEmail: 'applicant@schemeguide.gov.in',
-      items: [
-        { description: 'Document Verification & Eligibility Audit', amountPaise: 29900, category: 'VERIFICATION' },
-        { description: 'Scheme Portal Form Filing & Submission Assistance', amountPaise: 49900, category: 'FILING' },
-      ],
-      subtotalInr: '₹798.00',
-      taxInr: '₹143.64',
-      totalInr: '₹941.64',
-      legalDisclaimer:
-        'Service fee paid to SchemeGuide for application assistance. Government scheme approval is determined solely by the respective government department.',
-    },
-  };
+  throw new Error('Payment backend is unavailable. Payment was not verified.');
 }
 
 export async function getUserPaymentHistory(): Promise<{
