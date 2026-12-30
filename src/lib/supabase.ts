@@ -9,7 +9,7 @@ const SUPABASE_ANON_KEY =
 
 export const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  '964529799745-vei6hnqj17emke8begu97ck9nkpkm7je.apps.googleusercontent.com';
+  '964529799745-jh023ggeghmajfv4dv4f9vkhjgainfkh.apps.googleusercontent.com';
 
 export const isSupabaseConfigured =
   Boolean(import.meta.env.VITE_SUPABASE_URL) &&
