@@ -62,7 +62,4 @@ server/.agents/
 .vercel
 .env*
 
-youpi-pg/
-
-
 .cloudflare/
