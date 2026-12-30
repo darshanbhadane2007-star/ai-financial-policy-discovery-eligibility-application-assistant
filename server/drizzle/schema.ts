@@ -174,36 +174,82 @@ export const serviceQuotes = pgTable('service_quotes', {
 });
 
 // ---------------------------------------------------------------------------
-// Payments (Razorpay payment transactions)
+// Payments (Razorpay Standard Checkout transactions)
 // ---------------------------------------------------------------------------
 export const payments = pgTable('payments', {
   id: text('id').primaryKey(),
   applicationId: text('application_id').references(() => customerApplications.id).notNull(),
   quoteId: text('quote_id').references(() => serviceQuotes.id).notNull(),
   userId: text('user_id').notNull(),
+  serviceId: text('service_id'),
+  internalOrderRef: text('internal_order_ref').unique(),
   gateway: text('gateway').notNull().default('RAZORPAY'),
   razorpayOrderId: text('razorpay_order_id').notNull().unique(),
   razorpayPaymentId: text('razorpay_payment_id').unique(),
   amountPaise: integer('amount_paise').notNull(),
   currency: text('currency').notNull().default('INR'),
-  status: text('status').notNull().default('CREATED'), // 'CREATED' | 'AUTHORIZED' | 'CAPTURED' | 'FAILED' | 'REFUNDED'
+  providerStatus: text('provider_status'),
+  status: text('status').notNull().default('CREATED'),
+  refundStatus: text('refund_status').notNull().default('NONE'),
+  refundedAmountPaise: integer('refunded_amount_paise').notNull().default(0),
+  razorpaySignatureVerified: boolean('razorpay_signature_verified').notNull().default(false),
+  mode: text('mode').notNull().default('test'),
+  receiptNumber: text('receipt_number'),
   paymentMethod: text('payment_method'),
   verifiedAt: timestamp('verified_at'),
   capturedAt: timestamp('captured_at'),
+  orderPaidAt: timestamp('order_paid_at'),
   failureReason: text('failure_reason'),
+  metadata: jsonb('metadata').notNull().default({}),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
 // ---------------------------------------------------------------------------
-// Payment Webhook Events (Idempotent webhook tracking)
+// Payment Webhook Events (Idempotent Razorpay webhook tracking)
 // ---------------------------------------------------------------------------
 export const paymentWebhookEvents = pgTable('payment_webhook_events', {
   id: text('id').primaryKey(),
   eventId: text('event_id').notNull().unique(),
   eventType: text('event_type').notNull(),
+  paymentOrderId: text('payment_order_id'),
+  razorpayPaymentId: text('razorpay_payment_id'),
   payload: jsonb('payload').notNull(),
   processingStatus: text('processing_status').notNull().default('PENDING'),
+  errorMessage: text('error_message'),
   receivedAt: timestamp('received_at').notNull().defaultNow(),
   processedAt: timestamp('processed_at'),
+});
+
+// ---------------------------------------------------------------------------
+// Payment Refunds (Admin-initiated Razorpay refunds)
+// ---------------------------------------------------------------------------
+export const paymentRefunds = pgTable('payment_refunds', {
+  id: text('id').primaryKey(),
+  paymentId: text('payment_id').references(() => payments.id).notNull(),
+  razorpayRefundId: text('razorpay_refund_id').unique(),
+  razorpayPaymentId: text('razorpay_payment_id'),
+  amountPaise: integer('amount_paise').notNull(),
+  currency: text('currency').notNull().default('INR'),
+  status: text('status').notNull().default('PENDING'),
+  reason: text('reason'),
+  idempotencyKey: text('idempotency_key').unique(),
+  initiatedBy: text('initiated_by').notNull(),
+  providerStatus: text('provider_status'),
+  errorMessage: text('error_message'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Payment Audit Logs (Append-only payment & refund audit trail)
+// ---------------------------------------------------------------------------
+export const paymentAuditLogs = pgTable('payment_audit_logs', {
+  id: text('id').primaryKey(),
+  paymentId: text('payment_id').references(() => payments.id),
+  actorId: text('actor_id').notNull(),
+  actorRole: text('actor_role').notNull().default('system'),
+  action: text('action').notNull(),
+  details: jsonb('details').notNull().default({}),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
 });
