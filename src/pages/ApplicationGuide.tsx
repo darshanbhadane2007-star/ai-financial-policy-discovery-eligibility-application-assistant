@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, ExternalLink, FileCheck2, Search } from 'lucide-react';
-import { useNavigate } from '../lib/router';
+import { useNavigate, useSearch } from '../lib/router';
 import { useAuth } from '../lib/context/AuthContext';
 import {
   createApplication,
@@ -18,8 +18,13 @@ import { Skeleton, cx } from '../components/ui';
 export function ApplicationGuide() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const initialId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('scheme') || '' : '';
-  const [schemeId, setSchemeId] = useState(initialId);
+  const search = useSearch();
+  const [schemeId, setSchemeId] = useState(() => new URLSearchParams(search).get('scheme') || '');
+
+  useEffect(() => {
+    const nextId = new URLSearchParams(search).get('scheme') || '';
+    if (nextId) setSchemeId(nextId);
+  }, [search]);
   const [scheme, setScheme] = useState<CatalogScheme | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchQ, setSearchQ] = useState('');
