@@ -231,10 +231,6 @@ export interface PaymentRecord {
   gateway: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
-  youpiPaymentId?: string;
-  checkoutUrl?: string;
-  upiUri?: string;
-  utr?: string;
   amountPaise: number;
   currency: string;
   status: PaymentStatus;
@@ -250,8 +246,6 @@ export interface PaymentReceipt {
   paymentId: string;
   orderId: string;
   razorpayPaymentId?: string;
-  youpiPaymentId?: string;
-  utr?: string;
   amountPaise: number;
   amountInr: string;
   currency: string;
