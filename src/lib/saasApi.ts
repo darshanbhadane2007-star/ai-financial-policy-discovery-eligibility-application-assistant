@@ -117,6 +117,15 @@ export interface UserNotification {
   created_at: string;
 }
 
+export interface SchemeUpdate {
+  id: string;
+  scheme_id: string;
+  scheme_name: string;
+  change_type: 'added' | 'updated';
+  summary: string;
+  created_at: string;
+}
+
 export const SECTOR_QUERIES: Record<string, string> = {
   'Education & Learning': 'scholarship OR student OR education OR fellowship OR hostel',
   'Agriculture & Rural': 'farmer OR agriculture OR kisan OR crop OR irrigation OR dairy',
@@ -624,4 +633,15 @@ export async function deleteNotification(user: User | null, id: string): Promise
     lsSet(NOTIF_KEY, lsGet<UserNotification[]>(NOTIF_KEY, []).filter((n) => n.id !== id));
   }
   window.dispatchEvent(new Event('schemeguide_notifications_change'));
+}
+
+export async function fetchSchemeUpdates(limit = 20): Promise<SchemeUpdate[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('scheme_updates')
+    .select('id, scheme_id, scheme_name, change_type, summary, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) return [];
+  return (data ?? []) as SchemeUpdate[];
 }
