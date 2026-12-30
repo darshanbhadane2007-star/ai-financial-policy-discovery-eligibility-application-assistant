@@ -176,6 +176,85 @@ def test_eligibility_string_criteria_and_boundaries():
 
     missing = evaluate_scheme_eligibility(scheme, UserProfile(age=25))
     assert missing.status == "unknown"
+    assert missing.decision_label == "NEEDS_MORE_INFORMATION"
     assert "annual_income" in missing.missing_info
     assert "state" in missing.missing_info
     assert "category" in missing.missing_info
+
+
+def test_search_modes_and_bm25_fallback():
+    with TestClient(app) as client:
+        for mode in ("bm25", "tfidf", "hybrid"):
+            res = client.post(
+                "/api/v1/search",
+                json={"profile": "widow pension financial assistance", "mode": mode},
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert len(body["matches"]) > 0
+            assert all(0 < m["score"] <= 1.0 for m in body["matches"])
+
+        saved_bm25 = resources.get("bm25")
+        try:
+            resources["bm25"] = None
+            res = client.post("/api/v1/search", json={"profile": "student scholarship", "mode": "bm25"})
+            assert res.status_code == 200
+            assert res.json()["retrieval_mode"] == "tfidf"
+        finally:
+            resources["bm25"] = saved_bm25
+
+
+def test_extended_eligibility_criteria():
+    from rules.engine import UserProfile, evaluate_scheme_eligibility
+
+    scheme = {
+        "id": "ext-test",
+        "name": "Extended Criteria Scheme",
+        "source_file": "unit-test",
+        "criteria": {
+            "bpl_required": True,
+            "disability_required": True,
+            "min_disability_percentage": 40,
+            "farmer_required": True,
+            "max_landholding_acres": 5.0,
+            "widow_required": True,
+            "minority_required": True,
+            "rural_or_urban": "rural",
+        },
+    }
+    full_ok = evaluate_scheme_eligibility(
+        scheme,
+        UserProfile(
+            bpl_status=True,
+            disability_status=True,
+            disability_percentage=45,
+            farmer_status=True,
+            landholding_acres=2.5,
+            widow_status=True,
+            minority_status=True,
+            rural_or_urban="rural",
+        ),
+    )
+    assert full_ok.decision_label == "ELIGIBLE"
+    assert len(full_ok.verified_conditions) == 7
+
+    fail_pct = evaluate_scheme_eligibility(
+        scheme,
+        UserProfile(
+            bpl_status=True,
+            disability_status=True,
+            disability_percentage=30,
+            farmer_status=True,
+            landholding_acres=2.5,
+            widow_status=True,
+            minority_status=True,
+            rural_or_urban="rural",
+        ),
+    )
+    assert fail_pct.decision_label == "NOT_ELIGIBLE"
+    assert any("30%" in c for c in fail_pct.failed_conditions)
+
+    incomplete = evaluate_scheme_eligibility(scheme, UserProfile(bpl_status=True))
+    assert incomplete.decision_label == "NEEDS_MORE_INFORMATION"
+    assert "disability_status" in incomplete.missing_info
+    assert "rural_or_urban" in incomplete.missing_info
