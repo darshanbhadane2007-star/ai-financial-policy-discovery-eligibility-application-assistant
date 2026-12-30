@@ -1,4 +1,5 @@
 import { RouterProvider, Routes, useNavigate } from './lib/router';
+import { LanguageProvider } from './lib/i18n';
 import { AuthProvider, useAuth } from './lib/context/AuthContext';
 import { CaseProvider } from './lib/context/CaseContext';
 import { AppShell } from './components/layout/AppShell';
@@ -66,17 +67,19 @@ function AuthedApp() {
 
 export default function App() {
   return (
-    <RouterProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <CaseProvider>
-            <Routes
-              routes={[{ path: '/', element: <SignInCard /> }]}
-              fallback={<AuthedApp />}
-            />
-          </CaseProvider>
-        </AuthProvider>
-      </ToastProvider>
-    </RouterProvider>
+    <LanguageProvider>
+      <RouterProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <CaseProvider>
+              <Routes
+                routes={[{ path: '/', element: <SignInCard /> }]}
+                fallback={<AuthedApp />}
+              />
+            </CaseProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </RouterProvider>
+    </LanguageProvider>
   );
 }
