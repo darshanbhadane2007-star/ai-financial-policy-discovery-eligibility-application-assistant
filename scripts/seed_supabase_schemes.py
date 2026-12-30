@@ -9,6 +9,7 @@ Usage:
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -20,8 +21,21 @@ BATCH_SIZE = 200
 def main() -> None:
     url = os.environ.get("SUPABASE_URL", "").rstrip("/")
     key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-    if not url or not key:
-        sys.exit("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before running this script.")
+    if not url or not key or key.startswith("<") or "your-service-role-key" in key.lower():
+        sys.exit(
+            "Missing real SUPABASE_SERVICE_ROLE_KEY.\n"
+            "Get it from Supabase Dashboard -> Project Settings -> API Keys "
+            "(copy the 'service_role' or 'secret' key — NOT the publishable/anon key)."
+        )
+
+    headers = {
+        "Content-Type": "application/json",
+        "apikey": key,
+        "Prefer": "resolution=merge-duplicates,return=minimal",
+    }
+    # Legacy JWT service_role keys need Bearer header; modern sb_secret_* keys use apikey only.
+    if key.count(".") == 2:
+        headers["Authorization"] = f"Bearer {key}"
 
     schemes = json.loads(SCHEMES_PATH.read_text(encoding="utf-8"))
     print(f"Loaded {len(schemes)} schemes from {SCHEMES_PATH}")
@@ -47,16 +61,18 @@ def main() -> None:
             f"{url}/rest/v1/schemes?on_conflict=scheme_id",
             data=json.dumps(rows).encode("utf-8"),
             method="POST",
-            headers={
-                "Content-Type": "application/json",
-                "apikey": key,
-                "Authorization": f"Bearer {key}",
-                "Prefer": "resolution=merge-duplicates,return=minimal",
-            },
+            headers=headers,
         )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            if resp.status not in (200, 201, 204):
-                sys.exit(f"Batch {i} failed with HTTP {resp.status}")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                if resp.status not in (200, 201, 204):
+                    sys.exit(f"Batch {i} failed with HTTP {resp.status}")
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:300]
+            sys.exit(
+                f"Batch {i} failed with HTTP {exc.code}: {body}\n"
+                "Check that SUPABASE_SERVICE_ROLE_KEY is your real secret/service_role key."
+            )
         print(f"Upserted {min(i + BATCH_SIZE, len(schemes))}/{len(schemes)}")
 
     print("Done seeding Supabase schemes table.")
