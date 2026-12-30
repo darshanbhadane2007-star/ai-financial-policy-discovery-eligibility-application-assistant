@@ -1,8 +1,4 @@
-// Minimal client-side router built on the History API. Used because package
-// installation is unavailable in this environment; the API (Link, useNavigate,
-// useParams, Routes/Route) mirrors react-router closely so a later swap is
-// mechanical.
-
+// Minimal client-side router built on the History API.
 import {
   createContext,
   useCallback,
@@ -15,38 +11,53 @@ import {
 
 interface RouterCtx {
   path: string;
+  search: string;
   navigate: (to: string, opts?: { replace?: boolean }) => void;
 }
 
-const Ctx = createContext<RouterCtx>({ path: '/', navigate: () => {} });
+const Ctx = createContext<RouterCtx>({ path: '/', search: '', navigate: () => {} });
 
 export function RouterProvider({ children }: { children: ReactNode }) {
-  const [path, setPath] = useState(() => window.location.pathname || '/');
+  const [loc, setLoc] = useState(() => ({
+    path: window.location.pathname || '/',
+    search: window.location.search || '',
+  }));
 
   useEffect(() => {
-    const onPop = () => setPath(window.location.pathname || '/');
+    const onPop = () =>
+      setLoc({
+        path: window.location.pathname || '/',
+        search: window.location.search || '',
+      });
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   const navigate = useCallback((to: string, opts?: { replace?: boolean }) => {
-    if (opts?.replace) window.history.replaceState({}, '', to);
-    else window.history.pushState({}, '', to);
-    setPath(to);
+    const url = new URL(to, window.location.origin);
+    const nextHref = `${url.pathname}${url.search}${url.hash}`;
+    if (opts?.replace) window.history.replaceState({}, '', nextHref);
+    else window.history.pushState({}, '', nextHref);
+    setLoc({ path: url.pathname || '/', search: url.search || '' });
     window.scrollTo({ top: 0 });
   }, []);
 
-  const value = useMemo(() => ({ path, navigate }), [path, navigate]);
+  const value = useMemo(
+    () => ({ path: loc.path, search: loc.search, navigate }),
+    [loc.path, loc.search, navigate]
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export const useNavigate = () => useContext(Ctx).navigate;
 export const useLocation = () => useContext(Ctx).path;
+export const useSearch = () => useContext(Ctx).search;
 
 // Pattern matching: "/assessment/:id/schemes/:sid"
 function matchPath(pattern: string, path: string): Record<string, string> | null {
+  const cleanPath = path.split('?')[0].split('#')[0] || '/';
   const pp = pattern.split('/').filter(Boolean);
-  const ap = path.split('/').filter(Boolean);
+  const ap = cleanPath.split('/').filter(Boolean);
   if (pp.length !== ap.length) return null;
   const params: Record<string, string> = {};
   for (let i = 0; i < pp.length; i++) {
