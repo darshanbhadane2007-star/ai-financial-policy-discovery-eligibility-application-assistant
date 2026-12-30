@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from '../../lib/router';
 import { useCase } from '../../lib/context/CaseContext';
 import { useAuth } from '../../lib/context/AuthContext';
+import { LANG_OPTIONS, useLanguage, type AppLang } from '../../lib/i18n';
 import { Icon, cx } from '../ui';
 import { DecisionBadge } from '../domain/decision';
 import type { Decision } from '../../lib/types';
@@ -39,7 +40,16 @@ export function Wordmark({ compact }: { compact?: boolean }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useLocation();
+  const { t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navLabels: Record<string, string> = {
+    '/dashboard': t.shell.dashboard,
+    '/assessment/case-2025-0417/schemes': t.shell.schemes,
+    '/reviews': t.shell.reviews,
+    '/payment/history': t.shell.payments,
+    '/settings': t.shell.settings,
+  };
 
   const NavList = () => (
     <nav className="flex flex-col gap-1">
@@ -59,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           >
             <Icon name={n.icon} size={18} className={isActive ? 'text-brand' : 'text-faint group-hover:text-ink'} />
-            <span className="flex-1">{n.label}</span>
+            <span className="flex-1">{navLabels[n.to] || n.label}</span>
             {n.badge && (
               <span className="rounded-full bg-review-050 px-1.5 text-[11px] font-semibold text-review">{n.badge}</span>
             )}
@@ -81,10 +91,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="rounded-[var(--radius)] border border-line bg-surface-sunken p-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-            <Icon name="shield" size={13} className="text-accent" /> Evidence-backed
+            <Icon name="shield" size={13} className="text-accent" /> {t.shell.evidenceTitle}
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            Decisions come from a verified rule set, not an AI guess. Every result links to its source.
+            {t.shell.evidenceBody}
           </p>
         </div>
       </aside>
@@ -114,6 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const { lang, setLang, t } = useLanguage();
 
   const userDisplayName =
     user?.user_metadata?.full_name ||
@@ -151,6 +162,16 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <select
+          aria-label="Select application language"
+          value={lang}
+          onChange={(e) => setLang(e.target.value as AppLang)}
+          className="hidden rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink focus:border-brand focus:outline-none sm:inline-flex"
+        >
+          {LANG_OPTIONS.map((opt) => (
+            <option key={opt.code} value={opt.code}>{opt.native}</option>
+          ))}
+        </select>
         <button className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken" aria-label="Notifications">
           <Icon name="bell" />
         </button>
@@ -165,8 +186,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         <button
           onClick={handleSignOut}
           className="rounded-md p-2 text-ink-700 hover:bg-surface-sunken"
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={t.nav.signOut}
+          title={t.nav.signOut}
         >
           <Icon name="logout" />
         </button>
@@ -179,6 +200,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 export function SchemeSearch() {
   const { activeCase } = useCase();
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -250,7 +272,7 @@ export function SchemeSearch() {
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search schemes…"
+          placeholder={t.shell.searchPlaceholder}
           aria-label="Search schemes"
           className="w-full bg-transparent text-sm text-ink placeholder:text-faint focus:outline-none"
         />
