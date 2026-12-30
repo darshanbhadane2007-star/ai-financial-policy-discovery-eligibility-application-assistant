@@ -80,7 +80,7 @@ export function SignInCard() {
         const params = new URLSearchParams(raw);
         const desc = params.get('error_description') || params.get('error');
         if (desc) {
-          setAuthError(decodeURIComponent(desc.replace(/\+/g, ' ')));
+          setAuthError(desc);
           setIsModalOpen(true);
           break;
         }
@@ -169,12 +169,17 @@ export function SignInCard() {
     setIsLoading(true);
     setAuthError(null);
     setAuthNotice(null);
-    const { error } = await resendConfirmationEmail(targetEmail);
-    setIsLoading(false);
-    if (error) {
-      setAuthError(error.message);
-    } else {
-      setAuthNotice(`Confirmation email resent to ${targetEmail}. Check your inbox and spam folder.`);
+    try {
+      const { error } = await resendConfirmationEmail(targetEmail);
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthNotice(`Confirmation email resent to ${targetEmail}. Check your inbox and spam folder.`);
+      }
+    } catch (err) {
+      setAuthError((err as Error).message || 'Could not resend confirmation email.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -188,12 +193,17 @@ export function SignInCard() {
     setIsLoading(true);
     setAuthError(null);
     setAuthNotice(null);
-    const { error } = await sendPasswordResetEmail(targetEmail);
-    setIsLoading(false);
-    if (error) {
-      setAuthError(error.message);
-    } else {
-      setAuthNotice(`Password reset link sent to ${targetEmail}. Check your inbox and spam folder.`);
+    try {
+      const { error } = await sendPasswordResetEmail(targetEmail);
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthNotice(`Password reset link sent to ${targetEmail}. Check your inbox and spam folder.`);
+      }
+    } catch (err) {
+      setAuthError((err as Error).message || 'Could not send password reset email.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -314,6 +324,10 @@ export function SignInCard() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={isSignUp ? 'Create Account' : 'Sign In'}
+            onKeyDown={(e) => { if (e.key === 'Escape') setIsModalOpen(false); }}
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-6 backdrop-blur-md"
           >
             <button
