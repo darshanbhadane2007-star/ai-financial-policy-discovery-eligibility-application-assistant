@@ -194,7 +194,7 @@ export function AiDiscoveryAssistant() {
             </h3>
           </div>
           <p className="mt-1 text-xs text-muted">
-            TF-IDF search over 4,695 myScheme records with deterministic rules evaluation.
+            Hybrid BM25 + TF-IDF search over 4,695+ myScheme records with deterministic rules evaluation.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
