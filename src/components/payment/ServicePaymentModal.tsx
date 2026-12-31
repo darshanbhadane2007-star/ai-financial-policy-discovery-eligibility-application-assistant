@@ -174,6 +174,7 @@ export function ServicePaymentModal({
         currency: 'INR',
         name: 'SchemeGuide',
         description: order.description || `Service Fee for ${schemeName}`,
+        image: `${window.location.origin}/logo.svg`,
         order_id: order.razorpayOrderId,
         prefill: {
           name: (user?.user_metadata?.full_name as string) || undefined,
@@ -185,9 +186,12 @@ export function ServicePaymentModal({
           scheme_id: schemeId,
         },
         theme: { color: '#059669' },
+        retry: { enabled: true, max_count: 3 },
+        timeout: 600,
         modal: {
           escape: true,
           confirm_close: true,
+          backdropclose: false,
           ondismiss: () => {
             submittingRef.current = false;
             setSubmitting(false);
@@ -231,6 +235,16 @@ export function ServicePaymentModal({
         setSubmitting(false);
         const desc =
           evt?.error?.description || 'Payment failed in Razorpay Checkout. Please try again.';
+        setErrorMessage(desc);
+        setStep('FAILED');
+      });
+
+      // Surface payment.error emitted by shipped Razorpay checkout.js
+      rzp.on('payment.error', (evt: any) => {
+        submittingRef.current = false;
+        setSubmitting(false);
+        const desc =
+          evt?.error?.description || evt?.description || 'Razorpay encountered a checkout error. Please retry.';
         setErrorMessage(desc);
         setStep('FAILED');
       });
