@@ -115,6 +115,8 @@ export function IndiaMapSelector({
     const timer = window.setTimeout(() => {
       fetchLgdVillages({
         subdistrictLgdCode: selectedSubdistrict.lgd_code,
+        districtLgdCode: selectedDistrict?.lgd_code,
+        stateLgdCode: selectedState?.lgd_code,
         q: villageSearch,
         limit: VILLAGE_PAGE_SIZE,
         offset: 0,
@@ -148,6 +150,8 @@ export function IndiaMapSelector({
     try {
       const res = await fetchLgdVillages({
         subdistrictLgdCode: selectedSubdistrict.lgd_code,
+        districtLgdCode: selectedDistrict?.lgd_code,
+        stateLgdCode: selectedState?.lgd_code,
         q: villageSearch,
         limit: VILLAGE_PAGE_SIZE,
         offset: villages.length,
@@ -364,7 +368,7 @@ export function IndiaMapSelector({
                   type="search"
                   value={districtSearch}
                   onChange={(e) => setDistrictSearch(e.target.value)}
-                  placeholder="Search district (e.g. Jalgaon, Pune, Ahilyanagar)…"
+                  placeholder={`Search district in ${selectedState.name}…`}
                   className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pl-9 pr-3 text-sm text-zinc-900 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -443,7 +447,7 @@ export function IndiaMapSelector({
                   type="search"
                   value={subdistrictSearch}
                   onChange={(e) => setSubdistrictSearch(e.target.value)}
-                  placeholder={`Search ${subdistrictTerm.toLowerCase()} (e.g. Amalner, Jalgaon, Chalisgaon)…`}
+                  placeholder={`Search ${subdistrictTerm.toLowerCase()} in ${selectedDistrict.name}…`}
                   className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pl-9 pr-3 text-sm text-zinc-900 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -571,7 +575,7 @@ export function IndiaMapSelector({
                   type="search"
                   value={villageSearch}
                   onChange={(e) => setVillageSearch(e.target.value)}
-                  placeholder="Search village in English or मराठी…"
+                  placeholder="Search village in English or local language…"
                   className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pl-9 pr-3 text-sm text-zinc-900 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
