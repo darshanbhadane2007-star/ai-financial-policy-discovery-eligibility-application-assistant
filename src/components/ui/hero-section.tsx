@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   ChevronDown,
   Globe,
-  Sparkles,
 } from 'lucide-react';
 import { Link } from '../../lib/router';
 import { LANG_OPTIONS, useLanguage, type AppLang } from '../../lib/i18n';
@@ -170,22 +168,8 @@ export function HeroSection({
         </div>
       </header>
 
-      {/* Glassmorphic Hero Section */}
-      <section className="relative overflow-x-clip overflow-y-hidden border-b border-[#059669]/25 bg-[#f8fafc]">
-        {/* Soft glowing decorative orbs behind left column */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-24 -top-20 z-0 h-80 w-80 rounded-full bg-[#2563EB] opacity-20 blur-[100px] animate-pulse"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-[18%] top-[38%] z-0 h-72 w-72 rounded-full bg-[#0d9488] opacity-20 blur-[100px] animate-pulse"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-[8%] z-0 h-64 w-64 rounded-full bg-[#f59e0b] opacity-15 blur-[100px]"
-        />
-
+      {/* Hero Section */}
+      <section className="relative overflow-x-clip overflow-y-hidden border-b border-zinc-200 bg-white">
         {/* Desktop full-bleed 4K 4-image smooth crossfade slideshow (4s interval) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 hidden lg:block">
           {HERO_SLIDES.map((slide, idx) => (
@@ -204,10 +188,10 @@ export function HeroSection({
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(90deg, rgba(248,250,252,0.96) 0%, rgba(248,250,252,0.88) 32%, rgba(248,250,252,0.20) 48%, rgba(248,250,252,0.0) 58%)',
+                'linear-gradient(90deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.94) 36%, rgba(255,255,255,0.52) 48%, rgba(255,255,255,0.0) 60%)',
             }}
           />
-          <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#f8fafc] to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent" />
         </div>
 
         {/* Mobile/Tablet top hero 4K slideshow */}
@@ -282,63 +266,43 @@ export function HeroSection({
         <div className="relative z-10 mx-auto flex max-w-7xl items-center px-4 pb-14 pt-4 sm:px-6 lg:min-h-[540px] lg:px-8 lg:py-24">
           <div className="w-full max-w-[540px] lg:max-w-[46%]">
             {/* Tagline Badge */}
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.1 }}
-              className="sg-float inline-flex items-center gap-2 rounded-full border border-[#2563EB]/25 bg-white/70 px-4 py-1.5 text-xs font-semibold text-[#1e40af] shadow-[0_6px_20px_rgba(37,99,235,0.10)] backdrop-blur-md sm:text-sm"
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200/90 bg-white/90 px-3.5 py-1 text-xs font-medium text-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
               <span>{t.hero.badge}</span>
-            </motion.div>
+            </div>
 
             {/* Headline */}
-            <motion.h1
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="mt-5 font-display text-3xl font-bold leading-[1.12] tracking-tight text-[#0B1F33] sm:text-4xl lg:text-[48px]"
-            >
+            <h1 className="mt-5 font-display text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-zinc-950 sm:text-4xl lg:text-[46px]">
               {t.hero.titleStart}
-              <span className="bg-gradient-to-r from-[#2563EB] to-[#0F766E] bg-clip-text text-transparent">
+              <span className="text-emerald-700">
                 {t.hero.titleAccent}
               </span>
               {t.hero.titleEnd}
-            </motion.h1>
+            </h1>
 
             {/* Subheadline */}
-            <motion.p
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className="mt-5 max-w-xl text-sm leading-relaxed text-[#334155] sm:text-base"
-            >
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-zinc-700 sm:text-[15.5px]">
               {t.hero.sub}
-            </motion.p>
+            </p>
 
             {/* Primary Actions */}
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-              className="mt-8 flex flex-wrap items-center gap-3"
-            >
+            <div className="mt-7 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => onCheckEligibility()}
-                className="sg-sheen inline-flex items-center gap-2 rounded-[14px] bg-gradient-to-r from-[#2563EB] to-[#0F766E] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(37,99,235,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:from-[#1d4ed8] hover:to-[#115e59] hover:shadow-[0_12px_28px_rgba(15,118,110,0.32)]"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(4,120,87,0.28)] transition-colors duration-150 hover:bg-emerald-800 cursor-pointer"
               >
                 <span>{isSignedIn ? t.nav.dashboard : t.hero.cta}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <a
                 href="#how-it-works"
-                className="inline-flex items-center gap-2 rounded-[14px] border border-white/80 bg-white/70 px-6 py-3.5 text-sm font-semibold text-[#0B1F33] shadow-[0_6px_20px_rgba(31,38,135,0.08)] backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#2563EB]/30 hover:bg-white/90"
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-zinc-300 bg-white/90 px-5 text-sm font-medium text-zinc-900 shadow-[0_1px_2px_rgba(9,9,11,0.04)] backdrop-blur-sm transition-colors duration-150 hover:bg-zinc-50"
               >
                 <span>{t.nav.how}</span>
-                <ChevronDown className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+                <ChevronDown className="h-4 w-4 text-zinc-600" aria-hidden="true" />
               </a>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
