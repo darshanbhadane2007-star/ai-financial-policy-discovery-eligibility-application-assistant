@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { handlePaymentRoute } from "./payments.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -326,6 +327,9 @@ Deno.serve(async (req: Request) => {
   const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
   try {
+    const paymentResp = await handlePaymentRoute(req, path, reqId, json);
+    if (paymentResp) return paymentResp;
+
     if (req.method === "GET" && (path === "/health" || path === "/ready" || path === "/")) {
       const stats = await fetchStatsCached(supabase);
       if (!stats) return json({ status: "degraded", error: "Database unreachable" }, 503, reqId);
