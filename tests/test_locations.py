@@ -112,3 +112,28 @@ def test_me_location_requires_authentication():
             },
         )
         assert r.status_code == 401
+
+
+def test_assam_baksa_has_official_circles():
+    with TestClient(app) as client:
+        d = client.get("/api/v1/locations/states/18/districts?q=Baksa")
+        assert d.status_code == 200
+        baksa = next((x for x in d.json()["districts"] if x["name"] == "Baksa"), None)
+        assert baksa is not None
+
+        t = client.get(f"/api/v1/locations/districts/{baksa['lgd_code']}/talukas")
+        assert t.status_code == 200
+        body = t.json()
+        assert body["term"] == "Circle"
+        assert body["subdistrict_data_status"] == "verified_official_lgd"
+        assert body["total"] >= 4
+        names = {x["name"] for x in body["talukas"]}
+        assert {"Baska", "Jalah", "Barama", "Baganpara"}.issubset(names)
+
+
+def test_geo_aware_search_resolves_district_to_state():
+    from retrieval import resolve_geo_states
+    assert "Assam" in resolve_geo_states("Baksa farmer scheme")
+    assert "Maharashtra" in resolve_geo_states("Jalgaon scholarship")
+    assert "Maharashtra" in resolve_geo_states("Ahmednagar crop insurance")
+    assert "Assam" in resolve_geo_states("Karimganj education aid")
