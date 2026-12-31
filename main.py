@@ -1,9 +1,10 @@
 import os, pickle, re, json, uuid
+import urllib.request, urllib.parse, urllib.error
 from contextlib import asynccontextmanager
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
@@ -92,7 +93,7 @@ is_prod = os.getenv("ENV", os.getenv("APP_ENV", "dev")).lower() == "production"
 origins = [o.strip().rstrip("/") for o in
            os.getenv("ALLOWED_ORIGINS", "" if is_prod else "http://localhost:5173").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins if origins else ([] if is_prod else ["*"]),
-                   allow_methods=["GET", "POST"], allow_headers=["*"])
+                   allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
 
 
 class SearchRequest(BaseModel):
@@ -348,6 +349,243 @@ def get_lgd_district(district_code: int):
     return {"district": dist, "state": parent_state}
 
 
+def _get_subdistricts_for_district(district_code: int, q: Optional[str] = None) -> Dict[str, Any]:
+    lgd = _load_lgd()
+    dist = next((d for d in lgd.get("districts", []) if d["lgd_code"] == district_code), None)
+    if not dist:
+        raise HTTPException(status_code=404, detail=f"District LGD code {district_code} not found")
+    parent_state = next((s for s in lgd.get("states", []) if s["lgd_code"] == dist["state_lgd_code"]), None)
+    term = (parent_state or {}).get("subdistrict_term") or "Taluka / Tehsil"
+    subs = [s for s in lgd.get("subdistricts", []) if s["district_lgd_code"] == district_code]
+    if q:
+        raw = q.strip()
+        ql = raw.lower()
+        subs = [
+            s for s in subs
+            if ql in s["name"].lower()
+            or (s.get("former_name") and ql in s["former_name"].lower())
+            or (s.get("local_name") and raw in s["local_name"])
+        ]
+    return {
+        "state": parent_state,
+        "district": dist,
+        "term": term,
+        "total": len(subs),
+        "talukas": subs,
+        "subdistrict_data_status": "verified_official_lgd" if subs else "district_only_pending_lgd_import",
+    }
+
+
+@app.get("/api/v1/locations/districts/{district_code}/talukas")
+def list_lgd_talukas_by_district(district_code: int, q: Optional[str] = Query(default=None, max_length=120)):
+    return _get_subdistricts_for_district(district_code, q)
+
+
+@app.get("/api/v1/locations/districts/{district_code}/subdistricts")
+def list_lgd_subdistricts_by_district(district_code: int, q: Optional[str] = Query(default=None, max_length=120)):
+    return _get_subdistricts_for_district(district_code, q)
+
+
+def _fetch_supabase_villages(
+    taluka_code: int, q: Optional[str], category: Optional[str], limit: int, offset: int
+) -> Optional[Dict[str, Any]]:
+    sb_url = (os.getenv("SUPABASE_URL") or "").rstrip("/")
+    sb_key = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY") or ""
+    if not sb_url or not sb_key:
+        return None
+    params: Dict[str, str] = {
+        "select": "lgd_code,subdistrict_lgd_code,district_lgd_code,state_lgd_code,name,local_name,category,status",
+        "subdistrict_lgd_code": f"eq.{taluka_code}",
+        "order": "name.asc",
+        "limit": str(limit),
+        "offset": str(offset),
+    }
+    if category:
+        params["category"] = f"eq.{category.strip()}"
+    if q:
+        safe_q = re.sub(r"[%_,().*\\]", " ", q).strip()
+        if safe_q:
+            params["or"] = f"(name.ilike.*{safe_q}*,local_name.ilike.*{safe_q}*)"
+    url = f"{sb_url}/rest/v1/villages?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "apikey": sb_key,
+            "Authorization": f"Bearer {sb_key}",
+            "Prefer": "count=exact",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+            content_range = resp.headers.get("Content-Range", "")
+            total = len(rows)
+            if "/" in content_range:
+                tail = content_range.rsplit("/", 1)[-1]
+                if tail.isdigit():
+                    total = int(tail)
+            return {
+                "items": rows,
+                "total": total,
+                "village_data_status": "verified_official_lgd" if (total > 0 or q or category) else "pending_lgd_import",
+            }
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
+
+def _get_villages_for_taluka(
+    taluka_code: int,
+    q: Optional[str],
+    category: Optional[str],
+    limit: int,
+    offset: int,
+) -> Dict[str, Any]:
+    lgd = _load_lgd()
+    sub = next((s for s in lgd.get("subdistricts", []) if s["lgd_code"] == taluka_code), None)
+    if not sub:
+        raise HTTPException(status_code=404, detail=f"Taluka / sub-district LGD code {taluka_code} not found")
+    live = _fetch_supabase_villages(taluka_code, q, category, limit, offset)
+    if live is not None:
+        return {
+            "taluka": sub,
+            "limit": limit,
+            "offset": offset,
+            "total": live["total"],
+            "villages": live["items"],
+            "village_data_status": live["village_data_status"],
+        }
+    return {
+        "taluka": sub,
+        "limit": limit,
+        "offset": offset,
+        "total": 0,
+        "villages": [],
+        "village_data_status": "stored_in_supabase_only",
+    }
+
+
+@app.get("/api/v1/locations/talukas/{taluka_code}/villages")
+def list_lgd_villages_by_taluka(
+    taluka_code: int,
+    q: Optional[str] = Query(default=None, max_length=120),
+    category: Optional[str] = Query(default=None, max_length=40),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    return _get_villages_for_taluka(taluka_code, q, category, limit, offset)
+
+
+@app.get("/api/v1/locations/subdistricts/{taluka_code}/villages")
+def list_lgd_villages_by_subdistrict(
+    taluka_code: int,
+    q: Optional[str] = Query(default=None, max_length=120),
+    category: Optional[str] = Query(default=None, max_length=40),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    return _get_villages_for_taluka(taluka_code, q, category, limit, offset)
+
+
+class UserLocationUpdate(BaseModel):
+    state_lgd_code: int = Field(ge=1)
+    district_lgd_code: Optional[int] = Field(default=None, ge=1)
+    subdistrict_lgd_code: Optional[int] = Field(default=None, ge=1)
+    village_lgd_code: Optional[int] = Field(default=None, ge=1)
+    village_name: Optional[str] = Field(default=None, max_length=150)
+    residence_type: str = Field(default="rural", pattern=r"^(rural|urban)$")
+    urban_local_body: Optional[str] = Field(default=None, max_length=150)
+    onboarding_completed: bool = False
+
+
+def _verify_supabase_jwt(authorization: Optional[str]) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    token = authorization.split(" ", 1)[1].strip()
+    sb_url = (os.getenv("SUPABASE_URL") or "").rstrip("/")
+    sb_anon = os.getenv("SUPABASE_ANON_KEY") or ""
+    if not token or not sb_url or not sb_anon:
+        raise HTTPException(status_code=401, detail="Supabase Auth verification not configured")
+    req = urllib.request.Request(
+        f"{sb_url}/auth/v1/user",
+        headers={"apikey": sb_anon, "Authorization": f"Bearer {token}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            user = json.loads(resp.read().decode("utf-8"))
+            uid = user.get("id")
+            if not uid:
+                raise HTTPException(status_code=401, detail="Invalid authentication token")
+            return str(uid)
+    except urllib.error.HTTPError:
+        raise HTTPException(status_code=401, detail="Invalid or expired authentication token")
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        raise HTTPException(status_code=503, detail="Authentication service unavailable")
+
+
+@app.put("/api/v1/me/location")
+def update_my_location(
+    payload: UserLocationUpdate,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = _verify_supabase_jwt(authorization)
+    lgd = _load_lgd()
+    st = next((s for s in lgd.get("states", []) if s["lgd_code"] == payload.state_lgd_code), None)
+    if not st:
+        raise HTTPException(status_code=400, detail="Invalid state code")
+
+    dist = None
+    if payload.district_lgd_code is not None:
+        dist = next((d for d in lgd.get("districts", []) if d["lgd_code"] == payload.district_lgd_code), None)
+        if not dist or dist["state_lgd_code"] != st["lgd_code"]:
+            raise HTTPException(status_code=400, detail="District does not belong to selected state")
+
+    sub = None
+    if payload.subdistrict_lgd_code is not None:
+        if dist is None:
+            raise HTTPException(status_code=400, detail="District is required before selecting taluka")
+        sub = next((s for s in lgd.get("subdistricts", []) if s["lgd_code"] == payload.subdistrict_lgd_code), None)
+        if not sub or sub["district_lgd_code"] != dist["lgd_code"]:
+            raise HTTPException(status_code=400, detail="Taluka does not belong to selected district")
+
+    sb_url = (os.getenv("SUPABASE_URL") or "").rstrip("/")
+    sb_service = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or ""
+    if not sb_url or not sb_service:
+        raise HTTPException(status_code=503, detail="Location persistence is handled via Supabase directly")
+
+    is_urban = payload.residence_type == "urban"
+    record = {
+        "user_id": user_id,
+        "country": "India",
+        "state_lgd_code": st["lgd_code"],
+        "state_name": st["name"],
+        "district_lgd_code": dist["lgd_code"] if dist else None,
+        "district_name": dist["name"] if dist else None,
+        "subdistrict_lgd_code": sub["lgd_code"] if sub else None,
+        "subdistrict_name": sub["name"] if sub else None,
+        "village_lgd_code": None if is_urban or sub is None else payload.village_lgd_code,
+        "village_name": None if is_urban or sub is None else (payload.village_name or None),
+        "residence_type": payload.residence_type,
+        "urban_local_body": (payload.urban_local_body or "").strip() or None if is_urban else None,
+        "onboarding_completed": payload.onboarding_completed,
+    }
+    req = urllib.request.Request(
+        f"{sb_url}/rest/v1/user_locations?on_conflict=user_id",
+        data=json.dumps(record).encode("utf-8"),
+        method="POST",
+        headers={
+            "apikey": sb_service,
+            "Authorization": f"Bearer {sb_service}",
+            "Content-Type": "application/json",
+            "Prefer": "resolution=merge-duplicates,return=representation",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            return {"location": json.loads(resp.read().decode("utf-8"))[0]}
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Could not persist user location") from exc
+
+
 class RecommendationRequest(BaseModel):
     profile: UserProfile = Field(default_factory=UserProfile)
     query: Optional[str] = Field(default=None, max_length=500)
@@ -380,5 +618,8 @@ def recommend_schemes(req: RecommendationRequest):
     return {
         "total_applicable": len(evaluated),
         "state": req.profile.state,
+        "district": req.profile.district,
+        "taluka": req.profile.taluka,
+        "village": req.profile.village,
         "results": evaluated[: req.limit],
     }
