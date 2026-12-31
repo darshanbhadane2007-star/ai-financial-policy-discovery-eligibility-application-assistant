@@ -177,7 +177,8 @@ export function HeroSection({
               key={slide.src}
               src={slide.src}
               alt=""
-              fetchPriority={idx === 0 ? 'high' : 'auto'}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              fetchPriority={idx === 0 ? 'high' : 'low'}
               decoding={idx === 0 ? 'sync' : 'async'}
               className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-[1200ms] ease-in-out motion-reduce:transition-none ${slide.desktopPos} ${
                 idx === slideIdx ? 'scale-100 opacity-100' : 'scale-[1.03] opacity-0'
@@ -201,7 +202,8 @@ export function HeroSection({
               key={slide.src}
               src={slide.src}
               alt={idx === slideIdx ? slide.alt : ''}
-              fetchPriority={idx === 0 ? 'high' : 'auto'}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              fetchPriority={idx === 0 ? 'high' : 'low'}
               decoding={idx === 0 ? 'sync' : 'async'}
               className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-[1200ms] ease-in-out motion-reduce:transition-none ${slide.mobilePos} ${
                 idx === slideIdx ? 'scale-100 opacity-100' : 'scale-[1.03] opacity-0'
