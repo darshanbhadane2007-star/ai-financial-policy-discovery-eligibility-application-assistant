@@ -217,14 +217,14 @@ export function Discover() {
 
       {/* Results count */}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
+        <span className="tabular-nums">
           {loading ? 'Loading schemes…' : `${total.toLocaleString('en-IN')} matching scheme${total === 1 ? '' : 's'}`}
         </span>
         {(query || sector || stateFilter || level !== 'all') && (
           <button
             type="button"
             onClick={() => { setQuery(''); setSector(''); setStateFilter(''); setLevel('all'); setPage(0); }}
-            className="font-medium text-emerald-700 hover:underline dark:text-emerald-300"
+            className="font-medium text-emerald-700 hover:underline"
           >
             Clear filters
           </button>
@@ -232,7 +232,7 @@ export function Discover() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-50 p-4 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+        <div className="rounded-xl border border-red-500/30 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       )}
