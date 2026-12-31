@@ -1,7 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { isRealSupabaseUser } from './settingsApi';
-import lgdFallback from '../../rules/lgd_locations.json';
 
 export interface LgdState {
   lgd_code: number;
@@ -173,6 +172,76 @@ let statesCache: { rows: LgdState[]; expiresAt: number } | null = null;
 const districtsCache = new Map<number, { rows: LgdDistrict[]; expiresAt: number }>();
 const subdistrictsCache = new Map<number, { rows: LgdSubdistrict[]; expiresAt: number }>();
 const villageTotalCache = new Map<number, { total: number; expiresAt: number }>();
+let allDistrictsStaticPromise: Promise<LgdDistrict[]> | null = null;
+let allSubdistrictsStaticPromise: Promise<LgdSubdistrict[]> | null = null;
+const districtVillagesStaticCache = new Map<number, Promise<LgdVillage[]>>();
+
+type DistrictTuple = [number, number, string, string];
+type SubdistrictTuple = [number, number, number, string, string];
+type VillageTuple = [number, number, string, string];
+
+async function loadStaticDistricts(): Promise<LgdDistrict[]> {
+  if (!allDistrictsStaticPromise) {
+    allDistrictsStaticPromise = fetch('/lgd/districts.json')
+      .then((r) => (r.ok ? (r.json() as Promise<DistrictTuple[]>) : []))
+      .then((tuples) =>
+        tuples.map(([lgd_code, state_lgd_code, name, former_name]) => ({
+          lgd_code,
+          state_lgd_code,
+          name,
+          former_name: former_name || null,
+          local_name: null,
+        }))
+      )
+      .catch(() => []);
+  }
+  return allDistrictsStaticPromise;
+}
+
+async function loadStaticSubdistricts(): Promise<LgdSubdistrict[]> {
+  if (!allSubdistrictsStaticPromise) {
+    allSubdistrictsStaticPromise = fetch('/lgd/subdistricts.json')
+      .then((r) => (r.ok ? (r.json() as Promise<SubdistrictTuple[]>) : []))
+      .then((tuples) =>
+        tuples.map(([lgd_code, district_lgd_code, state_lgd_code, name, former_name]) => ({
+          lgd_code,
+          district_lgd_code,
+          state_lgd_code,
+          name,
+          former_name: former_name || null,
+          local_name: null,
+        }))
+      )
+      .catch(() => []);
+  }
+  return allSubdistrictsStaticPromise;
+}
+
+async function loadStaticDistrictVillages(
+  districtLgdCode: number,
+  stateLgdCode = 0
+): Promise<LgdVillage[]> {
+  let promise = districtVillagesStaticCache.get(districtLgdCode);
+  if (!promise) {
+    promise = fetch(`/lgd/villages/${districtLgdCode}.json`)
+      .then((r) => (r.ok ? (r.json() as Promise<VillageTuple[]>) : []))
+      .then((tuples) =>
+        tuples.map(([lgd_code, subdistrict_lgd_code, name, local_name]) => ({
+          lgd_code,
+          subdistrict_lgd_code,
+          district_lgd_code: districtLgdCode,
+          state_lgd_code: stateLgdCode,
+          name,
+          local_name: local_name || null,
+          category: null,
+          status: null,
+        }))
+      )
+      .catch(() => []);
+    districtVillagesStaticCache.set(districtLgdCode, promise);
+  }
+  return promise;
+}
 
 const lsKey = (kind: string, userId: string) => `sg_${kind}_${userId}`;
 const readLs = <T,>(kind: string, userId: string): T | null => {
@@ -191,10 +260,47 @@ const writeLs = (kind: string, userId: string, val: unknown) => {
   }
 };
 
-export const FALLBACK_STATES: LgdState[] = lgdFallback.states as LgdState[];
-export const FALLBACK_DISTRICTS: LgdDistrict[] = lgdFallback.districts as LgdDistrict[];
-export const FALLBACK_SUBDISTRICTS: LgdSubdistrict[] =
-  ((lgdFallback as { subdistricts?: LgdSubdistrict[] }).subdistricts ?? []) as LgdSubdistrict[];
+// Compact 36-entry States/UTs fallback avoids bundling the full 1.2 MB LGD district/taluka JSON.
+export const FALLBACK_STATES: LgdState[] = [
+  { lgd_code: 28, name: 'Andhra Pradesh', entity_type: 'State', svg_id: 'ap', subdistrict_term: 'Mandal' },
+  { lgd_code: 12, name: 'Arunachal Pradesh', entity_type: 'State', svg_id: 'ar', subdistrict_term: 'Circle' },
+  { lgd_code: 18, name: 'Assam', entity_type: 'State', svg_id: 'as', subdistrict_term: 'Circle' },
+  { lgd_code: 10, name: 'Bihar', entity_type: 'State', svg_id: 'br', subdistrict_term: 'C.D. Block' },
+  { lgd_code: 22, name: 'Chhattisgarh', entity_type: 'State', svg_id: 'ct', subdistrict_term: 'Tehsil' },
+  { lgd_code: 30, name: 'Goa', entity_type: 'State', svg_id: 'ga', subdistrict_term: 'Taluka' },
+  { lgd_code: 24, name: 'Gujarat', entity_type: 'State', svg_id: 'gj', subdistrict_term: 'Taluka' },
+  { lgd_code: 6, name: 'Haryana', entity_type: 'State', svg_id: 'hr', subdistrict_term: 'Tehsil' },
+  { lgd_code: 2, name: 'Himachal Pradesh', entity_type: 'State', svg_id: 'hp', subdistrict_term: 'Tehsil' },
+  { lgd_code: 20, name: 'Jharkhand', entity_type: 'State', svg_id: 'jh', subdistrict_term: 'C.D. Block' },
+  { lgd_code: 29, name: 'Karnataka', entity_type: 'State', svg_id: 'ka', subdistrict_term: 'Taluk' },
+  { lgd_code: 32, name: 'Kerala', entity_type: 'State', svg_id: 'kl', subdistrict_term: 'Taluk' },
+  { lgd_code: 23, name: 'Madhya Pradesh', entity_type: 'State', svg_id: 'mp', subdistrict_term: 'Tehsil' },
+  { lgd_code: 27, name: 'Maharashtra', entity_type: 'State', svg_id: 'mh', subdistrict_term: 'Taluka' },
+  { lgd_code: 14, name: 'Manipur', entity_type: 'State', svg_id: 'mn', subdistrict_term: 'Sub-Division' },
+  { lgd_code: 17, name: 'Meghalaya', entity_type: 'State', svg_id: 'ml', subdistrict_term: 'C.D. Block' },
+  { lgd_code: 15, name: 'Mizoram', entity_type: 'State', svg_id: 'mz', subdistrict_term: 'R.D. Block' },
+  { lgd_code: 13, name: 'Nagaland', entity_type: 'State', svg_id: 'nl', subdistrict_term: 'Circle' },
+  { lgd_code: 21, name: 'Odisha', entity_type: 'State', svg_id: 'or', subdistrict_term: 'Tehsil' },
+  { lgd_code: 3, name: 'Punjab', entity_type: 'State', svg_id: 'pb', subdistrict_term: 'Tehsil' },
+  { lgd_code: 8, name: 'Rajasthan', entity_type: 'State', svg_id: 'rj', subdistrict_term: 'Tehsil' },
+  { lgd_code: 11, name: 'Sikkim', entity_type: 'State', svg_id: 'sk', subdistrict_term: 'Sub-Division' },
+  { lgd_code: 33, name: 'Tamil Nadu', entity_type: 'State', svg_id: 'tn', subdistrict_term: 'Taluk' },
+  { lgd_code: 36, name: 'Telangana', entity_type: 'State', svg_id: 'tg', subdistrict_term: 'Mandal' },
+  { lgd_code: 16, name: 'Tripura', entity_type: 'State', svg_id: 'tr', subdistrict_term: 'R.D. Block' },
+  { lgd_code: 9, name: 'Uttar Pradesh', entity_type: 'State', svg_id: 'up', subdistrict_term: 'Tehsil' },
+  { lgd_code: 5, name: 'Uttarakhand', entity_type: 'State', svg_id: 'ut', subdistrict_term: 'Tehsil' },
+  { lgd_code: 19, name: 'West Bengal', entity_type: 'State', svg_id: 'wb', subdistrict_term: 'C.D. Block' },
+  { lgd_code: 35, name: 'Andaman And Nicobar Islands', entity_type: 'Union Territory', svg_id: 'an', subdistrict_term: 'Tehsil' },
+  { lgd_code: 4, name: 'Chandigarh', entity_type: 'Union Territory', svg_id: 'ch', subdistrict_term: 'Tehsil' },
+  { lgd_code: 38, name: 'Dadra And Nagar Haveli And Daman And Diu', entity_type: 'Union Territory', svg_id: 'dn', subdistrict_term: 'Taluka' },
+  { lgd_code: 7, name: 'Delhi', entity_type: 'Union Territory', svg_id: 'dl', subdistrict_term: 'Tehsil' },
+  { lgd_code: 1, name: 'Jammu And Kashmir', entity_type: 'Union Territory', svg_id: 'jk', subdistrict_term: 'Tehsil' },
+  { lgd_code: 37, name: 'Ladakh', entity_type: 'Union Territory', svg_id: 'la', subdistrict_term: 'Tehsil' },
+  { lgd_code: 31, name: 'Lakshadweep', entity_type: 'Union Territory', svg_id: 'ld', subdistrict_term: 'Sub-Division' },
+  { lgd_code: 34, name: 'Puducherry', entity_type: 'Union Territory', svg_id: 'py', subdistrict_term: 'Taluk' },
+];
+export const FALLBACK_DISTRICTS: LgdDistrict[] = [];
+export const FALLBACK_SUBDISTRICTS: LgdSubdistrict[] = [];
 
 export async function fetchLgdStates(): Promise<LgdState[]> {
   if (statesCache && Date.now() < statesCache.expiresAt) return statesCache.rows;
@@ -230,6 +336,14 @@ export async function fetchLgdDistricts(stateLgdCode: number): Promise<LgdDistri
       return rows;
     }
   }
+  const allStatic = await loadStaticDistricts();
+  const staticRows = allStatic
+    .filter((d) => d.state_lgd_code === stateLgdCode)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (staticRows.length > 0) {
+    districtsCache.set(stateLgdCode, { rows: staticRows, expiresAt: Date.now() + TTL_MS });
+    return staticRows;
+  }
   const fallback = FALLBACK_DISTRICTS.filter((d) => d.state_lgd_code === stateLgdCode).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
@@ -240,6 +354,16 @@ export async function fetchLgdDistricts(stateLgdCode: number): Promise<LgdDistri
 export async function fetchLgdSubdistricts(districtLgdCode: number): Promise<LgdSubdistrict[]> {
   const cached = subdistrictsCache.get(districtLgdCode);
   if (cached && Date.now() < cached.expiresAt) return cached.rows;
+
+  // Complete All-India static snapshot (7,112 official sub-districts) loads once and caches cleanly.
+  const allStatic = await loadStaticSubdistricts();
+  const staticRows = allStatic
+    .filter((s) => s.district_lgd_code === districtLgdCode)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (staticRows.length > 0) {
+    subdistrictsCache.set(districtLgdCode, { rows: staticRows, expiresAt: Date.now() + TTL_MS });
+    return staticRows;
+  }
 
   if (isSupabaseConfigured) {
     const { data, error } = await supabase
@@ -262,6 +386,8 @@ export async function fetchLgdSubdistricts(districtLgdCode: number): Promise<Lgd
 
 export async function fetchLgdVillages(params: {
   subdistrictLgdCode: number;
+  districtLgdCode?: number;
+  stateLgdCode?: number;
   q?: string;
   limit?: number;
   offset?: number;
@@ -270,9 +396,33 @@ export async function fetchLgdVillages(params: {
   total: number;
   dataStatus: 'verified_official_lgd' | 'pending_lgd_import';
 }> {
-  const { subdistrictLgdCode, limit = 50, offset = 0 } = params;
+  const { subdistrictLgdCode, districtLgdCode, stateLgdCode = 0, limit = 50, offset = 0 } = params;
+  const rawQ = (params.q ?? '').trim();
+  const lowerQ = rawQ.toLowerCase();
+
+  // Primary: on-demand official per-district CDN shard covering all 677,843 Indian villages.
+  if (districtLgdCode) {
+    const districtVillages = await loadStaticDistrictVillages(districtLgdCode, stateLgdCode);
+    const inSub = districtVillages.filter((v) => v.subdistrict_lgd_code === subdistrictLgdCode);
+    if (inSub.length > 0) {
+      const filtered = rawQ
+        ? inSub.filter(
+            (v) =>
+              v.name.toLowerCase().includes(lowerQ) ||
+              (v.local_name && v.local_name.toLowerCase().includes(lowerQ))
+          )
+        : inSub;
+      return {
+        items: filtered.slice(offset, offset + limit),
+        total: filtered.length,
+        dataStatus: 'verified_official_lgd',
+      };
+    }
+  }
+
+  // Fallback: live Supabase PostgREST table.
   // Strip PostgREST filter metacharacters before building `.or()` expressions.
-  const safeQ = (params.q ?? '').replace(/[%_,().*\\]/g, ' ').trim();
+  const safeQ = rawQ.replace(/[%_,().*\\]/g, ' ').trim();
 
   if (!isSupabaseConfigured) {
     return { items: [], total: 0, dataStatus: 'pending_lgd_import' };
