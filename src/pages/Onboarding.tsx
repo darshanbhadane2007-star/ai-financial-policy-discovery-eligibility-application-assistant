@@ -14,12 +14,15 @@ import {
   fetchCitizenProfile,
   fetchLgdDistricts,
   fetchLgdStates,
+  fetchLgdSubdistricts,
   fetchUserLocation,
   saveCitizenProfile,
   saveUserLocation,
   type CitizenProfileRecord,
   type LgdDistrict,
   type LgdState,
+  type LgdSubdistrict,
+  type LgdVillage,
 } from '../lib/locationApi';
 import { IndiaMapSelector } from '../components/location/IndiaMapSelector';
 import { Button, Card, cx, useToast } from '../components/ui';
@@ -43,10 +46,16 @@ export function Onboarding() {
   const [profileStep, setProfileStep] = useState(0);
   const [states, setStates] = useState<LgdState[]>([]);
   const [districts, setDistricts] = useState<LgdDistrict[]>([]);
+  const [subdistricts, setSubdistricts] = useState<LgdSubdistrict[]>([]);
   const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingSubdistricts, setLoadingSubdistricts] = useState(false);
 
   const [selectedState, setSelectedState] = useState<LgdState | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState<LgdDistrict | null>(null);
+  const [selectedSubdistrict, setSelectedSubdistrict] = useState<LgdSubdistrict | null>(null);
+  const [selectedVillage, setSelectedVillage] = useState<LgdVillage | null>(null);
+  const [residenceType, setResidenceType] = useState<'rural' | 'urban'>('rural');
+  const [urbanLocalBody, setUrbanLocalBody] = useState('');
   const [profile, setProfile] = useState<CitizenProfileRecord>(() =>
     emptyCitizenProfile(user?.id || 'local')
   );
@@ -66,20 +75,50 @@ export function Onboarding() {
       } else if (user) {
         setProfile(emptyCitizenProfile(user.id));
       }
+      if (savedLoc?.residence_type === 'urban' || savedLoc?.residence_type === 'rural') {
+        setResidenceType(savedLoc.residence_type);
+      } else if (savedProf?.rural_or_urban) {
+        setResidenceType(savedProf.rural_or_urban);
+      }
+      if (savedLoc?.urban_local_body) {
+        setUrbanLocalBody(savedLoc.urban_local_body);
+      }
       if (savedLoc?.state_lgd_code) {
         const matched = stList.find((s) => s.lgd_code === savedLoc.state_lgd_code) ?? null;
         if (matched) {
           setSelectedState(matched);
           setLoadingDistricts(true);
           const dList = await fetchLgdDistricts(matched.lgd_code);
-          if (active) {
-            setDistricts(dList);
-            if (savedLoc.district_lgd_code) {
-              setSelectedDistrict(
-                dList.find((d) => d.lgd_code === savedLoc.district_lgd_code) ?? null
-              );
+          if (!active) return;
+          setDistricts(dList);
+          setLoadingDistricts(false);
+          if (savedLoc.district_lgd_code) {
+            const matchedDist = dList.find((d) => d.lgd_code === savedLoc.district_lgd_code) ?? null;
+            setSelectedDistrict(matchedDist);
+            if (matchedDist) {
+              setLoadingSubdistricts(true);
+              const subList = await fetchLgdSubdistricts(matchedDist.lgd_code);
+              if (!active) return;
+              setSubdistricts(subList);
+              setLoadingSubdistricts(false);
+              if (savedLoc.subdistrict_lgd_code) {
+                const matchedSub =
+                  subList.find((s) => s.lgd_code === savedLoc.subdistrict_lgd_code) ?? null;
+                setSelectedSubdistrict(matchedSub);
+                if (matchedSub && savedLoc.village_lgd_code && savedLoc.village_name) {
+                  setSelectedVillage({
+                    lgd_code: savedLoc.village_lgd_code,
+                    subdistrict_lgd_code: matchedSub.lgd_code,
+                    district_lgd_code: matchedDist.lgd_code,
+                    state_lgd_code: matched.lgd_code,
+                    name: savedLoc.village_name,
+                    local_name: null,
+                    category: null,
+                    status: null,
+                  });
+                }
+              }
             }
-            setLoadingDistricts(false);
           }
         }
       }
@@ -92,6 +131,10 @@ export function Onboarding() {
   const handleSelectState = async (st: LgdState) => {
     setSelectedState(st);
     setSelectedDistrict(null);
+    setSelectedSubdistrict(null);
+    setSelectedVillage(null);
+    setSubdistricts([]);
+    setUrbanLocalBody('');
     setLoadingDistricts(true);
     try {
       const dList = await fetchLgdDistricts(st.lgd_code);
@@ -101,21 +144,64 @@ export function Onboarding() {
     }
   };
 
+  const handleSelectDistrict = async (d: LgdDistrict | null) => {
+    setSelectedDistrict(d);
+    setSelectedSubdistrict(null);
+    setSelectedVillage(null);
+    setSubdistricts([]);
+    setUrbanLocalBody('');
+    if (!d) return;
+    setLoadingSubdistricts(true);
+    try {
+      const subList = await fetchLgdSubdistricts(d.lgd_code);
+      setSubdistricts(subList);
+    } finally {
+      setLoadingSubdistricts(false);
+    }
+  };
+
+  const handleSelectSubdistrict = (sub: LgdSubdistrict | null) => {
+    setSelectedSubdistrict(sub);
+    setSelectedVillage(null);
+  };
+
+  const handleChangeResidenceType = (type: 'rural' | 'urban') => {
+    setResidenceType(type);
+    if (type === 'urban') {
+      setSelectedVillage(null);
+    } else {
+      setUrbanLocalBody('');
+    }
+  };
+
+  const buildLocationPayload = (onboarding_completed: boolean) => ({
+    country: 'India',
+    state_lgd_code: selectedState?.lgd_code ?? null,
+    district_lgd_code: selectedDistrict?.lgd_code ?? null,
+    state_name: selectedState?.name ?? null,
+    district_name: selectedDistrict?.name ?? null,
+    subdistrict_lgd_code: selectedSubdistrict?.lgd_code ?? null,
+    subdistrict_name: selectedSubdistrict?.name ?? null,
+    village_lgd_code: residenceType === 'rural' ? selectedVillage?.lgd_code ?? null : null,
+    village_name: residenceType === 'rural' ? selectedVillage?.name ?? null : null,
+    residence_type: residenceType,
+    urban_local_body: residenceType === 'urban' ? urbanLocalBody.trim() || null : null,
+    onboarding_completed,
+  });
+
+  const subdistrictTerm =
+    selectedState?.subdistrict_term ||
+    (selectedState?.lgd_code === 27 ? 'Taluka' : 'Taluka / Tehsil');
+
   const handleConfirmLocation = async () => {
     if (!user || !selectedState) return;
     setSaving(true);
     try {
-      await saveUserLocation(user, {
-        country: 'India',
-        state_lgd_code: selectedState.lgd_code,
-        district_lgd_code: selectedDistrict?.lgd_code ?? null,
-        state_name: selectedState.name,
-        district_name: selectedDistrict?.name ?? null,
-        onboarding_completed: false,
-      });
+      await saveUserLocation(user, buildLocationPayload(false));
       setProfile((p) => ({
         ...p,
         domicile_state_lgd: p.domicile_state_lgd ?? selectedState.lgd_code,
+        rural_or_urban: residenceType,
       }));
       setPhase('profile');
     } catch (err) {
@@ -132,23 +218,21 @@ export function Onboarding() {
     if (!user || !selectedState) return;
     setSaving(true);
     try {
-      await saveUserLocation(user, {
-        country: 'India',
-        state_lgd_code: selectedState.lgd_code,
-        district_lgd_code: selectedDistrict?.lgd_code ?? null,
-        state_name: selectedState.name,
-        district_name: selectedDistrict?.name ?? null,
-        onboarding_completed: true,
-      });
+      await saveUserLocation(user, buildLocationPayload(true));
       const { user_id: _u, updated_at: _t, ...profileData } = profile;
       await saveCitizenProfile(user, {
         ...profileData,
+        rural_or_urban: profileData.rural_or_urban ?? residenceType,
         profile_completed: markComplete,
       });
+      const summaryParts = [
+        residenceType === 'rural' ? selectedVillage?.name : urbanLocalBody.trim() || null,
+        selectedSubdistrict?.name,
+        selectedDistrict?.name,
+        selectedState.name,
+      ].filter(Boolean);
       pushToast({
-        msg: selectedDistrict
-          ? `Location saved: ${selectedDistrict.name}, ${selectedState.name}.`
-          : `Location saved: ${selectedState.name}.`,
+        msg: `Location saved: ${summaryParts.join(', ')}.`,
         tone: 'success',
       });
       navigate(
@@ -227,12 +311,22 @@ export function Onboarding() {
               selectedState={selectedState}
               districts={districts}
               selectedDistrict={selectedDistrict}
+              subdistricts={subdistricts}
+              selectedSubdistrict={selectedSubdistrict}
+              selectedVillage={selectedVillage}
+              residenceType={residenceType}
+              urbanLocalBody={urbanLocalBody}
               loadingDistricts={loadingDistricts}
+              loadingSubdistricts={loadingSubdistricts}
               onSelectState={handleSelectState}
-              onSelectDistrict={setSelectedDistrict}
+              onSelectDistrict={handleSelectDistrict}
+              onSelectSubdistrict={handleSelectSubdistrict}
+              onSelectVillage={setSelectedVillage}
+              onChangeResidenceType={handleChangeResidenceType}
+              onChangeUrbanLocalBody={setUrbanLocalBody}
             />
 
-            {/* Location Confirmation Card */}
+            {/* Location Confirmation Card (human-readable names only, no numeric codes) */}
             <Card className="flex flex-wrap items-center justify-between gap-4 border-zinc-200 bg-white p-5">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -258,6 +352,29 @@ export function Onboarding() {
                         : 'State-level'}
                     </strong>
                   </span>
+                  {selectedDistrict && (
+                    <span className="text-zinc-600">
+                      {subdistrictTerm}:{' '}
+                      <strong className="text-zinc-950">
+                        {selectedSubdistrict
+                          ? selectedSubdistrict.name
+                          : subdistricts.length > 0
+                          ? `Select ${subdistrictTerm.toLowerCase()}`
+                          : 'District-level'}
+                      </strong>
+                    </span>
+                  )}
+                  {residenceType === 'urban' ? (
+                    <span className="text-zinc-600">
+                      Area: <strong className="text-zinc-950">{urbanLocalBody.trim() || 'Urban'}</strong>
+                    </span>
+                  ) : (
+                    selectedVillage && (
+                      <span className="text-zinc-600">
+                        Village: <strong className="text-zinc-950">{selectedVillage.name}</strong>
+                      </span>
+                    )
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
@@ -268,7 +385,11 @@ export function Onboarding() {
                     onClick={() => {
                       setSelectedState(null);
                       setSelectedDistrict(null);
+                      setSelectedSubdistrict(null);
+                      setSelectedVillage(null);
                       setDistricts([]);
+                      setSubdistricts([]);
+                      setUrbanLocalBody('');
                     }}
                   >
                     Clear
@@ -276,7 +397,11 @@ export function Onboarding() {
                 )}
                 <Button
                   loading={saving}
-                  disabled={!selectedState || (districts.length > 0 && !selectedDistrict)}
+                  disabled={
+                    !selectedState ||
+                    (districts.length > 0 && !selectedDistrict) ||
+                    (subdistricts.length > 0 && !selectedSubdistrict)
+                  }
                   onClick={handleConfirmLocation}
                 >
                   Continue to Profile
@@ -292,8 +417,15 @@ export function Onboarding() {
               <div className="flex items-center gap-2 text-zinc-700">
                 <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
                 <span>
-                  India · <strong>{selectedState?.name}</strong>
-                  {selectedDistrict ? ` · ${selectedDistrict.name}` : ''}
+                  {[
+                    'India',
+                    selectedState?.name,
+                    selectedDistrict?.name,
+                    selectedSubdistrict?.name,
+                    residenceType === 'rural' ? selectedVillage?.name : urbanLocalBody.trim() || 'Urban',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               </div>
               <button
