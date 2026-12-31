@@ -233,7 +233,16 @@ export function Dashboard() {
               <MapPin className="h-3 w-3 text-emerald-700" aria-hidden="true" />
               <span>
                 {userLocation?.state_name
-                  ? `${userLocation.state_name}${userLocation.district_name ? ` · ${userLocation.district_name}` : ''}`
+                  ? [
+                      userLocation.state_name,
+                      userLocation.district_name,
+                      userLocation.subdistrict_name,
+                      userLocation.residence_type === 'urban'
+                        ? userLocation.urban_local_body || 'Urban'
+                        : userLocation.village_name,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
                   : 'Set location'}
               </span>
               <span className="text-emerald-700">· Edit</span>
