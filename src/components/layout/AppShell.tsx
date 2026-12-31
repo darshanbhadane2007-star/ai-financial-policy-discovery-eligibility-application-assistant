@@ -3,6 +3,7 @@ import {
   Bell,
   BookOpen,
   Bookmark,
+  Building2,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -12,6 +13,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   Scale,
   Search,
@@ -36,6 +38,7 @@ import { Icon, cx, useToast } from '../ui';
 const NAV_PRIMARY = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { to: '/discover', label: 'Scheme Discovery', icon: Compass },
+  { to: '/portals/mahadbt', label: 'MahaDBT 2.0', icon: Building2 },
   { to: '/eligibility', label: 'Eligibility Assessment', icon: ShieldCheck },
   { to: '/compare', label: 'Compare Schemes', icon: Scale },
   { to: '/applications', label: 'My Applications', icon: FileCheck2 },
@@ -45,6 +48,7 @@ const NAV_PRIMARY = [
 ];
 
 const NAV_SECONDARY = [
+  { to: '/onboarding', label: 'My Location', icon: MapPin },
   { to: '/payment/history', label: 'Payments', icon: CreditCard },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/settings', label: 'Settings', icon: Settings },
@@ -514,7 +518,7 @@ export function SchemeSearch() {
   const go = (schemeId: string) => {
     setOpen(false);
     setQ('');
-    navigate(`/guide?scheme=${encodeURIComponent(schemeId)}`);
+    navigate(`/schemes/${encodeURIComponent(schemeId)}`);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
