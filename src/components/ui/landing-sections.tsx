@@ -104,11 +104,11 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
   return (
     <div className="bg-white text-black">
       {/* Verified metrics strip */}
-      <section id="stats" aria-label="Platform highlights" className="border-b border-[#059669] bg-[#f7f7f7]">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y divide-[#059669]/25 sm:grid-cols-4 sm:divide-y-0">
+      <section id="stats" aria-label="Platform highlights" className="border-y border-zinc-200 bg-zinc-50/70">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y divide-zinc-200 sm:grid-cols-4 sm:divide-y-0">
           {STATS.map((item) => (
             <div key={item.label} className="px-5 py-7 text-center sm:py-8">
-              <p className="font-mono text-2xl font-semibold tracking-tight text-[#047857] sm:text-3xl">
+              <p className="font-display tabular-nums whitespace-nowrap text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
                 {item.value}
               </p>
               <p className="mt-1.5 text-xs font-medium text-[#595959] sm:text-sm">{item.label}</p>
@@ -120,8 +120,8 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
       {/* Scheme Sector Spotlight (bespoke FLUX.1-schnell imagery + real indexed scheme names) */}
       <section id="sectors" aria-label="Featured scheme sectors" className="mx-auto max-w-6xl px-6 pt-16 lg:px-8 lg:pt-20">
         <div className="grid gap-6 md:grid-cols-3">
-          <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
-            <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
+          <article className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[var(--shadow-card)]">
+            <div className="aspect-[16/10] w-full overflow-hidden border-b border-zinc-100 bg-zinc-50/80">
               <img
                 src="/hero/sector-agriculture.jpg"
                 alt="Indian farmer inspecting green crops beside drip irrigation at sunrise"
@@ -129,9 +129,9 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
                 loading="lazy"
               />
             </div>
-            <div className="flex items-start justify-between gap-3 border-b border-[#059669]/30 bg-[#ecfdf5] px-5 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-100 bg-zinc-50/80 px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-emerald-700">
                   <Sprout className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -148,8 +148,8 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
             </ul>
           </article>
 
-          <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
-            <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
+          <article className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[var(--shadow-card)]">
+            <div className="aspect-[16/10] w-full overflow-hidden border-b border-zinc-100 bg-zinc-50/80">
               <img
                 src="/hero/sector-education.jpg"
                 alt="Indian university students studying with notebooks and a laptop in a sunlit library"
@@ -157,9 +157,9 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
                 loading="lazy"
               />
             </div>
-            <div className="flex items-start justify-between gap-3 border-b border-[#059669]/30 bg-[#ecfdf5] px-5 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-100 bg-zinc-50/80 px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-emerald-700">
                   <BookOpen className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -176,8 +176,8 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
             </ul>
           </article>
 
-          <article className="flex flex-col overflow-hidden border border-[#059669] bg-white">
-            <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#059669]/30 bg-[#ecfdf5]">
+          <article className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[var(--shadow-card)]">
+            <div className="aspect-[16/10] w-full overflow-hidden border-b border-zinc-100 bg-zinc-50/80">
               <img
                 src="/hero/sector-business.jpg"
                 alt="Indian small business entrepreneur smiling in a sunlit woodworking and craft workshop"
@@ -185,9 +185,9 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
                 loading="lazy"
               />
             </div>
-            <div className="flex items-start justify-between gap-3 border-b border-[#059669]/30 bg-[#ecfdf5] px-5 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-100 bg-zinc-50/80 px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#059669] bg-white text-[#047857]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-emerald-700">
                   <Briefcase className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -220,7 +220,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
 
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(({ step, title, desc, icon: Icon }) => (
-            <article key={step} className="flex flex-col border border-[#059669] bg-[#f7f7f7] p-6">
+            <article key={step} className="flex flex-col rounded-xl border border-zinc-200 bg-white p-6 shadow-[var(--shadow-card)]">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-semibold text-[#047857]">STEP {step}</span>
                 <Icon className="h-5 w-5 text-[#047857]" aria-hidden="true" />
@@ -233,7 +233,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
       </section>
 
       {/* Top scheme categories */}
-      <section id="categories" className="border-y border-[#059669]/30 bg-[#f7f7f7] py-16 lg:py-24">
+      <section id="categories" className="border-y border-zinc-200 bg-zinc-50/60 py-16 lg:py-24">
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
@@ -261,7 +261,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
                 key={name}
                 type="button"
                 onClick={onPrimaryAction}
-                className="group flex flex-col border border-[#059669] bg-white p-6 text-left transition hover:bg-[#ecfdf5]"
+                className="group flex flex-col rounded-xl border border-zinc-200 bg-white p-6 text-left transition hover:border-emerald-300 hover:bg-emerald-50/30"
               >
                 <div className="flex w-full items-center justify-between gap-3">
                   <Icon className="h-6 w-6 text-[#047857]" aria-hidden="true" />
@@ -291,7 +291,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {TRUST_PILLARS.map(({ title, desc, icon: Icon }) => (
-            <article key={title} className="border-t-2 border-[#059669] bg-[#f7f7f7] p-6">
+            <article key={title} className="rounded-xl border border-zinc-200 border-t-2 border-t-emerald-700 bg-white p-6">
               <Icon className="h-6 w-6 text-[#047857]" aria-hidden="true" />
               <h3 className="mt-4 font-display text-lg font-semibold text-black">{title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#595959]">{desc}</p>
@@ -301,14 +301,14 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="border-t border-[#059669]/30 bg-[#f7f7f7] py-16 lg:py-20">
+      <section id="faq" className="border-t border-zinc-200 bg-zinc-50/60 py-16 lg:py-20">
         <div className="mx-auto max-w-3xl px-6 lg:px-8">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#047857]">FAQ</p>
           <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-black sm:text-3xl">
             Common questions
           </h2>
 
-          <div className="mt-8 divide-y divide-[#059669]/30 border-y border-[#059669]">
+          <div className="mt-8 divide-y divide-zinc-200 border-y border-zinc-200">
             {FAQS.map((item) => (
               <details key={item.q} className="group py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-black marker:hidden">
@@ -345,7 +345,7 @@ export function LandingSections({ isSignedIn, onPrimaryAction }: LandingSections
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#059669] bg-white px-6 py-10 lg:px-8">
+      <footer className="border-t border-zinc-200 bg-white px-6 py-10 lg:px-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <img src="/logo.svg" alt="SchemeGuide Logo" className="h-8 w-8 object-contain" />
