@@ -1,5 +1,5 @@
-import { Suspense, lazy } from 'react';
-import { RouterProvider, Routes, useNavigate } from './lib/router';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { RouterProvider, Routes, useLocation, useNavigate } from './lib/router';
 import { LanguageProvider } from './lib/i18n';
 import { ThemeProvider } from './lib/theme';
 import { AuthProvider, useAuth } from './lib/context/AuthContext';
@@ -7,8 +7,12 @@ import { CaseProvider } from './lib/context/CaseContext';
 import { AppShell } from './components/layout/AppShell';
 import { ToastProvider, Icon, Button, Skeleton } from './components/ui';
 import { SignInCard } from './components/ui/sign-in-card';
+import { fetchUserLocation } from './lib/locationApi';
 
 // Route-level code splitting keeps the initial landing bundle lean
+const Onboarding = lazy(() => import('./pages/Onboarding').then((m) => ({ default: m.Onboarding })));
+const PortalPage = lazy(() => import('./pages/PortalPage').then((m) => ({ default: m.PortalPage })));
+const SchemeDetailPage = lazy(() => import('./pages/SchemeDetailPage').then((m) => ({ default: m.SchemeDetailPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const Discover = lazy(() => import('./pages/Discover').then((m) => ({ default: m.Discover })));
 const Eligibility = lazy(() => import('./pages/Eligibility').then((m) => ({ default: m.Eligibility })));
@@ -68,6 +72,8 @@ function Shell404() {
 const SHELL_ROUTES = [
   { path: '/dashboard', element: <Dashboard /> },
   { path: '/discover', element: <Discover /> },
+  { path: '/portals/mahadbt', element: <PortalPage /> },
+  { path: '/schemes/:schemeId', element: <SchemeDetailPage /> },
   { path: '/eligibility', element: <Eligibility /> },
   { path: '/compare', element: <SchemeCompare /> },
   { path: '/applications', element: <Applications /> },
@@ -97,8 +103,76 @@ const SHELL_ROUTES = [
 
 function AuthedApp() {
   const { user, loading } = useAuth();
+  const path = useLocation();
+  const navigate = useNavigate();
+  const [onboardingState, setOnboardingState] = useState<{
+    userId: string;
+    completed: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setOnboardingState(null);
+      return;
+    }
+    let active = true;
+    const syncLocation = (ev?: Event) => {
+      const detail = (ev as CustomEvent<{ completed?: boolean }> | undefined)?.detail;
+      if (typeof detail?.completed === 'boolean') {
+        setOnboardingState({ userId: user.id, completed: detail.completed });
+        return;
+      }
+      fetchUserLocation(user)
+        .then((loc) => {
+          if (active) {
+            setOnboardingState({
+              userId: user.id,
+              completed: Boolean(loc?.onboarding_completed),
+            });
+          }
+        })
+        .catch(() => {
+          if (active) setOnboardingState({ userId: user.id, completed: false });
+        });
+    };
+    syncLocation();
+    window.addEventListener('schemeguide_location_change', syncLocation);
+    return () => {
+      active = false;
+      window.removeEventListener('schemeguide_location_change', syncLocation);
+    };
+  }, [user]);
+
+  const resolvedForUser = Boolean(user && onboardingState?.userId === user.id);
+  const needsOnboarding = resolvedForUser && !onboardingState?.completed;
+
+  useEffect(() => {
+    if (needsOnboarding && path === '/dashboard') {
+      navigate('/onboarding', { replace: true });
+    }
+  }, [needsOnboarding, path, navigate]);
+
   if (loading) return null;
   if (!user) return <SignInCard />;
+
+  // First-time onboarding runs full-screen outside the sidebar shell
+  if (path === '/onboarding') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-zinc-50/70 p-8"><RouteFallback /></div>}>
+        <Onboarding />
+      </Suspense>
+    );
+  }
+
+  // Wait briefly on /dashboard only until onboarding_completed is known to prevent flash
+  if (path === '/dashboard' && (!resolvedForUser || needsOnboarding)) {
+    return (
+      <div className="min-h-screen bg-zinc-50/70 p-8">
+        <RouteFallback />
+      </div>
+    );
+  }
+
   return (
     <AppShell>
       <Suspense fallback={<RouteFallback />}>
