@@ -8,6 +8,8 @@ export interface LgdState {
   name: string;
   entity_type: 'State' | 'Union Territory';
   svg_id: string;
+  subdistrict_term?: string | null;
+  source_date?: string | null;
 }
 
 export interface LgdDistrict {
@@ -18,6 +20,27 @@ export interface LgdDistrict {
   local_name: string | null;
 }
 
+export interface LgdSubdistrict {
+  lgd_code: number;
+  district_lgd_code: number;
+  state_lgd_code: number;
+  name: string;
+  former_name: string | null;
+  local_name: string | null;
+  term?: string | null;
+}
+
+export interface LgdVillage {
+  lgd_code: number;
+  subdistrict_lgd_code: number;
+  district_lgd_code: number;
+  state_lgd_code: number;
+  name: string;
+  local_name: string | null;
+  category: string | null;
+  status: string | null;
+}
+
 export interface UserLocationRecord {
   user_id: string;
   country: string;
@@ -25,6 +48,12 @@ export interface UserLocationRecord {
   district_lgd_code: number | null;
   state_name: string | null;
   district_name: string | null;
+  subdistrict_lgd_code?: number | null;
+  subdistrict_name?: string | null;
+  village_lgd_code?: number | null;
+  village_name?: string | null;
+  residence_type?: 'rural' | 'urban' | null;
+  urban_local_body?: string | null;
   onboarding_completed: boolean;
   updated_at?: string;
 }
@@ -142,6 +171,8 @@ export interface UserChecklistEntry {
 const TTL_MS = 10 * 60 * 1000;
 let statesCache: { rows: LgdState[]; expiresAt: number } | null = null;
 const districtsCache = new Map<number, { rows: LgdDistrict[]; expiresAt: number }>();
+const subdistrictsCache = new Map<number, { rows: LgdSubdistrict[]; expiresAt: number }>();
+const villageTotalCache = new Map<number, { total: number; expiresAt: number }>();
 
 const lsKey = (kind: string, userId: string) => `sg_${kind}_${userId}`;
 const readLs = <T,>(kind: string, userId: string): T | null => {
@@ -162,13 +193,15 @@ const writeLs = (kind: string, userId: string, val: unknown) => {
 
 export const FALLBACK_STATES: LgdState[] = lgdFallback.states as LgdState[];
 export const FALLBACK_DISTRICTS: LgdDistrict[] = lgdFallback.districts as LgdDistrict[];
+export const FALLBACK_SUBDISTRICTS: LgdSubdistrict[] =
+  ((lgdFallback as { subdistricts?: LgdSubdistrict[] }).subdistricts ?? []) as LgdSubdistrict[];
 
 export async function fetchLgdStates(): Promise<LgdState[]> {
   if (statesCache && Date.now() < statesCache.expiresAt) return statesCache.rows;
   if (isSupabaseConfigured) {
     const { data, error } = await supabase
       .from('states')
-      .select('lgd_code, name, entity_type, svg_id')
+      .select('lgd_code, name, entity_type, svg_id, subdistrict_term, source_date')
       .order('name', { ascending: true });
     if (!error && Array.isArray(data) && data.length > 0) {
       const rows = data as LgdState[];
@@ -202,6 +235,88 @@ export async function fetchLgdDistricts(stateLgdCode: number): Promise<LgdDistri
   );
   districtsCache.set(stateLgdCode, { rows: fallback, expiresAt: Date.now() + TTL_MS });
   return fallback;
+}
+
+export async function fetchLgdSubdistricts(districtLgdCode: number): Promise<LgdSubdistrict[]> {
+  const cached = subdistrictsCache.get(districtLgdCode);
+  if (cached && Date.now() < cached.expiresAt) return cached.rows;
+
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('subdistricts')
+      .select('lgd_code, district_lgd_code, state_lgd_code, name, former_name, local_name')
+      .eq('district_lgd_code', districtLgdCode)
+      .order('name', { ascending: true });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const rows = data as LgdSubdistrict[];
+      subdistrictsCache.set(districtLgdCode, { rows, expiresAt: Date.now() + TTL_MS });
+      return rows;
+    }
+  }
+  const fallback = FALLBACK_SUBDISTRICTS.filter(
+    (s) => s.district_lgd_code === districtLgdCode
+  ).sort((a, b) => a.name.localeCompare(b.name));
+  subdistrictsCache.set(districtLgdCode, { rows: fallback, expiresAt: Date.now() + TTL_MS });
+  return fallback;
+}
+
+export async function fetchLgdVillages(params: {
+  subdistrictLgdCode: number;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{
+  items: LgdVillage[];
+  total: number;
+  dataStatus: 'verified_official_lgd' | 'pending_lgd_import';
+}> {
+  const { subdistrictLgdCode, limit = 50, offset = 0 } = params;
+  // Strip PostgREST filter metacharacters before building `.or()` expressions.
+  const safeQ = (params.q ?? '').replace(/[%_,().*\\]/g, ' ').trim();
+
+  if (!isSupabaseConfigured) {
+    return { items: [], total: 0, dataStatus: 'pending_lgd_import' };
+  }
+
+  let baseTotal = villageTotalCache.get(subdistrictLgdCode)?.total;
+  const cachedTotal = villageTotalCache.get(subdistrictLgdCode);
+  if (!cachedTotal || Date.now() >= cachedTotal.expiresAt) {
+    const { count } = await supabase
+      .from('villages')
+      .select('lgd_code', { count: 'exact', head: true })
+      .eq('subdistrict_lgd_code', subdistrictLgdCode);
+    baseTotal = count ?? 0;
+    villageTotalCache.set(subdistrictLgdCode, { total: baseTotal, expiresAt: Date.now() + TTL_MS });
+  }
+
+  if (!baseTotal) {
+    return { items: [], total: 0, dataStatus: 'pending_lgd_import' };
+  }
+
+  let query = supabase
+    .from('villages')
+    .select('lgd_code, subdistrict_lgd_code, district_lgd_code, state_lgd_code, name, local_name, category, status', {
+      count: 'exact',
+    })
+    .eq('subdistrict_lgd_code', subdistrictLgdCode);
+
+  if (safeQ) {
+    query = query.or(`name.ilike.%${safeQ}%,local_name.ilike.%${safeQ}%`);
+  }
+
+  const { data, count, error } = await query
+    .order('name', { ascending: true })
+    .range(offset, offset + limit - 1);
+
+  if (error || !Array.isArray(data)) {
+    return { items: [], total: 0, dataStatus: 'verified_official_lgd' };
+  }
+
+  return {
+    items: data as LgdVillage[],
+    total: count ?? data.length,
+    dataStatus: 'verified_official_lgd',
+  };
 }
 
 // ─── User Location & Onboarding ─────────────────────────────────────────────
