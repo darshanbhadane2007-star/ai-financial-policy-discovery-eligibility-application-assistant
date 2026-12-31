@@ -46,10 +46,69 @@ def test_recommendations_filters_to_national_and_selected_state():
     with TestClient(app) as client:
         r = client.post(
             "/api/v1/schemes/recommendations",
-            json={"profile": {"state": "Maharashtra", "age": 20, "occupation": "student"}, "limit": 20},
+            json={
+                "profile": {
+                    "state": "Maharashtra",
+                    "district": "Jalgaon",
+                    "taluka": "Amalner",
+                    "village": "Marwad",
+                    "age": 20,
+                    "occupation": "student",
+                },
+                "limit": 20,
+            },
         )
         assert r.status_code == 200
         body = r.json()
         assert body["total_applicable"] > 0
         assert len(body["results"]) <= 20
         assert body["state"] == "Maharashtra"
+        assert body["district"] == "Jalgaon"
+        assert body["taluka"] == "Amalner"
+        assert body["village"] == "Marwad"
+
+
+def test_jalgaon_has_15_official_talukas_and_dynamic_term():
+    with TestClient(app) as client:
+        r = client.get("/api/v1/locations/districts/478/talukas")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["term"] == "Taluka"
+        assert data["total"] == 15
+        assert data["subdistrict_data_status"] == "verified_official_lgd"
+        names = {t["name"] for t in data["talukas"]}
+        for expected in ("Amalner", "Bhusawal", "Chalisgaon", "Jalgaon", "Jamner", "Muktainagar", "Pachora", "Raver", "Yawal"):
+            assert expected in names
+
+        # Alias endpoint matches
+        alias = client.get("/api/v1/locations/districts/478/subdistricts?q=edlabad")
+        assert alias.status_code == 200
+        assert any(t["name"] == "Muktainagar" for t in alias.json()["talukas"])
+
+        # Missing district returns 404
+        assert client.get("/api/v1/locations/districts/999999/talukas").status_code == 404
+
+
+def test_villages_endpoint_and_not_found():
+    with TestClient(app) as client:
+        r = client.get("/api/v1/locations/talukas/3966/villages?limit=20&offset=0")
+        assert r.status_code == 200
+        data = r.json()
+        assert data["taluka"]["name"] == "Jalgaon"
+        assert data["village_data_status"] in ("verified_official_lgd", "pending_lgd_import", "stored_in_supabase_only")
+
+        assert client.get("/api/v1/locations/talukas/999999/villages").status_code == 404
+
+
+def test_me_location_requires_authentication():
+    with TestClient(app) as client:
+        r = client.put(
+            "/api/v1/me/location",
+            json={
+                "state_lgd_code": 27,
+                "district_lgd_code": 478,
+                "subdistrict_lgd_code": 3966,
+                "residence_type": "rural",
+            },
+        )
+        assert r.status_code == 401
