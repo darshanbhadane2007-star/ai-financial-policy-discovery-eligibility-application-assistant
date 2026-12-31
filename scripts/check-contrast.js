@@ -36,21 +36,21 @@ function contrastRatio(hex1, hex2) {
 }
 
 const tokens = [
-  // Light theme tokens (myScheme DESIGN.md)
-  { name: 'Light Ink on Canvas', fg: '#000000', bg: '#ffffff', min: 4.5 },
-  { name: 'Light Muted Text on Surface', fg: '#595959', bg: '#f7f7f7', min: 4.5 },
-  { name: 'Light Link Blue on Canvas', fg: '#0000ee', bg: '#ffffff', min: 4.5 },
+  // Light theme tokens (SchemeGuide unified design system)
+  { name: 'Light Ink on Canvas', fg: '#09090b', bg: '#ffffff', min: 4.5 },
+  { name: 'Light Muted Text on Surface', fg: '#52525b', bg: '#ffffff', min: 4.5 },
+  { name: 'Light Link Blue on Canvas', fg: '#1d4ed8', bg: '#ffffff', min: 4.5 },
   { name: 'Light Emerald Brand on Canvas', fg: '#047857', bg: '#ffffff', min: 4.5 },
+  { name: 'Primary Button White on Emerald', fg: '#ffffff', bg: '#047857', min: 4.5 },
   { name: 'Light Error Alert on Light BG', fg: '#b42318', bg: '#fbeae8', min: 4.5 },
   { name: 'Light Success Badge on Light BG', fg: '#065f46', bg: '#ecfdf5', min: 4.5 },
-  { name: 'Light Hairline Border on Surface', fg: '#059669', bg: '#f7f7f7', min: 3.0 },
+  { name: 'Interactive Emerald Ring on Surface', fg: '#059669', bg: '#f4f4f5', min: 3.0 },
 
-  // Dark theme tokens (myScheme DESIGN.md derived dark)
-  { name: 'Dark Text on Dark BG', fg: '#f5f5fe', bg: '#090916', min: 4.5 },
-  { name: 'Dark Muted Text on Dark Surface', fg: '#9b9ba6', bg: '#181824', min: 4.5 },
-  { name: 'Dark Accent on Dark BG', fg: '#6969ff', bg: '#090916', min: 4.5 },
-  { name: 'Dark Error Text on Dark Surface', fg: '#fca5a5', bg: '#181824', min: 4.5 },
-  { name: 'Dark Accent FG on Accent', fg: '#000000', bg: '#6969ff', min: 4.5 },
+  // Reserved contrast reference pairs
+  { name: 'Warning Amber on Warm BG', fg: '#9a5b00', bg: '#fbf1de', min: 4.5 },
+  { name: 'Dark Text on High-Contrast BG', fg: '#f5f5fe', bg: '#090916', min: 4.5 },
+  { name: 'Light Secondary Ink on Sunken BG', fg: '#27272a', bg: '#f4f4f5', min: 4.5 },
+  { name: 'Light Subtle Text on Canvas', fg: '#71717a', bg: '#ffffff', min: 4.5 },
 ];
 
 let failedCount = 0;
