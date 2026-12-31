@@ -11,7 +11,7 @@
   "tfidf_size_mb": 5.09,
   "schemes_pkl_size_mb": 8.65,
   "retrieval_hit_at_5": 1.0,
-  "retrieval_avg_latency_ms": 5.07,
+  "retrieval_avg_latency_ms": 5.39,
   "classifier_target": "eligible_restricted_count > 118 (median, rule-derived synthetic profiles)",
   "accuracy": 0.7942,
   "precision": 0.7834,
@@ -33,7 +33,7 @@
       "precision_at_5": 0.95,
       "mrr_at_5": 0.975,
       "ndcg_at_5": 0.9522,
-      "avg_latency_ms": 13.31
+      "avg_latency_ms": 8.6
     },
     {
       "mode": "bm25",
@@ -42,7 +42,7 @@
       "precision_at_5": 1.0,
       "mrr_at_5": 1.0,
       "ndcg_at_5": 1.0,
-      "avg_latency_ms": 5.07
+      "avg_latency_ms": 5.39
     },
     {
       "mode": "hybrid_rrf",
@@ -51,9 +51,16 @@
       "precision_at_5": 0.99,
       "mrr_at_5": 1.0,
       "ndcg_at_5": 0.9893,
-      "avg_latency_ms": 7.16
+      "avg_latency_ms": 7.45
     }
   ],
   "classifier_is_synthetic_only": true,
-  "classifier_used_in_production": false
+  "classifier_used_in_production": false,
+  "lgd_coverage": {
+    "states": 36,
+    "districts": 790,
+    "subdistricts": 7112,
+    "villages": 677843
+  },
+  "geo_entity_resolution_pass_rate": 1.0
 }
