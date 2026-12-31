@@ -258,20 +258,51 @@ function evaluateEligibility(s: SchemeRow, p: UserProfile) {
 }
 
 // Fetch ALL schemes in 1,000-row pages (zero 500-row truncation cap)
+// In-memory isolate caches (cut repeated PostgREST full-table scans on warm invocations)
+const ELIGIBILITY_CACHE_TTL_MS = 5 * 60 * 1000;
+const STATS_CACHE_TTL_MS = 2 * 60 * 1000;
+let eligibilitySchemesCache: { rows: SchemeRow[]; expiresAt: number } | null = null;
+let statsCache: { data: Record<string, unknown>; expiresAt: number } | null = null;
+
+async function fetchStatsCached(supabase: ReturnType<typeof createClient>): Promise<Record<string, unknown> | null> {
+  if (statsCache && Date.now() < statsCache.expiresAt) return statsCache.data;
+  const { data, error } = await supabase.rpc("schemes_stats");
+  if (error || !data) return null;
+  const record = data as Record<string, unknown>;
+  statsCache = { data: record, expiresAt: Date.now() + STATS_CACHE_TTL_MS };
+  return record;
+}
+
+// Fetch ALL schemes in parallel 1,000-row pages (zero 500-row truncation cap), cached 5 min per warm isolate
 async function fetchAllSchemesForEligibility(supabase: ReturnType<typeof createClient>): Promise<SchemeRow[]> {
-  const rows: SchemeRow[] = [];
-  const pageSize = 1000;
-  for (let offset = 0; offset < 10000; offset += pageSize) {
-    const { data, error } = await supabase
-      .from("schemes")
-      .select("scheme_id, name, ministry, purpose, category, application_url, official_source, criteria")
-      .order("scheme_id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    if (!data || data.length === 0) break;
-    rows.push(...(data as SchemeRow[]));
-    if (data.length < pageSize) break;
+  if (eligibilitySchemesCache && Date.now() < eligibilitySchemesCache.expiresAt) {
+    return eligibilitySchemesCache.rows;
   }
+  const pageSize = 1000;
+  const selectCols = "scheme_id, name, category, official_source, criteria";
+  const { count, error: countErr } = await supabase
+    .from("schemes")
+    .select("scheme_id", { count: "exact", head: true });
+  if (countErr) throw countErr;
+  const total = Math.max(pageSize, Math.min(20000, count ?? 5000));
+  const offsets: number[] = [];
+  for (let offset = 0; offset < total; offset += pageSize) offsets.push(offset);
+
+  const pages = await Promise.all(
+    offsets.map((offset) =>
+      supabase
+        .from("schemes")
+        .select(selectCols)
+        .order("scheme_id", { ascending: true })
+        .range(offset, offset + pageSize - 1)
+    )
+  );
+  const rows: SchemeRow[] = [];
+  for (const page of pages) {
+    if (page.error) throw page.error;
+    if (page.data) rows.push(...(page.data as SchemeRow[]));
+  }
+  eligibilitySchemesCache = { rows, expiresAt: Date.now() + ELIGIBILITY_CACHE_TTL_MS };
   return rows;
 }
 
@@ -296,16 +327,16 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (req.method === "GET" && (path === "/health" || path === "/ready" || path === "/")) {
-      const { data: stats, error } = await supabase.rpc("schemes_stats");
-      if (error) return json({ status: "degraded", error: "Database unreachable" }, 503, reqId);
-      const total = Number((stats as Record<string, unknown> | null)?.total_schemes ?? 0);
+      const stats = await fetchStatsCached(supabase);
+      if (!stats) return json({ status: "degraded", error: "Database unreachable" }, 503, reqId);
+      const total = Number(stats.total_schemes ?? 0);
       return json({ status: path === "/ready" ? "ready" : "ok", backend: "supabase", retrieval_mode: "postgres_fts_ts_rank_cd", index_size: total }, 200, reqId);
     }
 
     if (req.method === "GET" && path === "/api/v1/schemes/stats") {
-      const { data, error } = await supabase.rpc("schemes_stats");
-      if (error) return json({ error: "Failed to load stats" }, 500, reqId);
-      return json({ ...(data as Record<string, unknown>), index_size: (data as Record<string, unknown>)?.total_schemes ?? 0, backend: "supabase" }, 200, reqId);
+      const data = await fetchStatsCached(supabase);
+      if (!data) return json({ error: "Failed to load stats" }, 500, reqId);
+      return json({ ...data, index_size: data.total_schemes ?? 0, backend: "supabase" }, 200, reqId);
     }
 
     if (req.method === "GET" && path === "/api/v1/schemes") {
