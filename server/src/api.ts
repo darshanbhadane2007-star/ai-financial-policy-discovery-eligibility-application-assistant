@@ -11,8 +11,6 @@ import type {
 // Import demo data as fallback/seed
 import { demoCase, reviewCases } from '../../src/lib/mock/data';
 
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 // ---------------------------------------------------------------------------
 // In-memory cache for demo purposes (will be replaced by DB queries)
 // ---------------------------------------------------------------------------
@@ -29,7 +27,6 @@ casesCache.set(demoCase.caseId, demoCase);
 
 // GET /api/v1/cases/{case_id}
 export async function getCase(caseId: string): Promise<AssessmentCase> {
-  await delay(100); // small artificial latency
   const found = casesCache.get(caseId);
   if (!found) throw new Error('Case not found');
   return found;
@@ -37,7 +34,6 @@ export async function getCase(caseId: string): Promise<AssessmentCase> {
 
 // GET /api/v1/cases
 export async function listCases(): Promise<AssessmentCase[]> {
-  await delay(80);
   return Array.from(casesCache.values());
 }
 
@@ -47,7 +43,6 @@ export async function listCases(): Promise<AssessmentCase[]> {
 
 // GET /api/v1/evaluations/{schemeId}
 export async function getEvaluation(schemeId: string): Promise<SchemeEvaluation | undefined> {
-  await delay(100);
   return demoCase.evaluations.find((e) => e.schemeId === schemeId);
 }
 
@@ -57,7 +52,6 @@ export async function getEvaluation(schemeId: string): Promise<SchemeEvaluation 
 
 // GET /api/v1/reviews
 export async function listReviews(): Promise<ReviewCase[]> {
-  await delay(80);
   return reviewsCache;
 }
 
