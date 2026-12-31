@@ -1,86 +1,4173 @@
 {
   "metadata": {
-    "source": "Local Government Directory (LGD), Ministry of Panchayati Raj, Government of India",
-    "source_url": "https://lgdirectory.gov.in/",
-    "catalog_url": "https://data.gov.in/catalog/local-government-directory-lgd",
-    "maharashtra_reference": "https://mahabhumi.gov.in/",
-    "verified_date": "2026-12-31",
-    "note": "Official state and UT LGD codes (36 entities: 28 States, 8 Union Territories). Full district-level LGD list currently loaded for Maharashtra (36 official districts including Ahilyanagar, Chhatrapati Sambhajinagar, and Dharashiv). Additional state district datasets should be imported from lgdirectory.gov.in without fabricating boundaries."
+    "source": "https://lgdirectory.gov.in/",
+    "maharashtra_village_source": "https://mahavillages.mahabhumi.gov.in/",
+    "snapshot_date": "2026-12-08",
+    "states_count": 36,
+    "districts_count": 36,
+    "subdistricts_count": 358,
+    "note": "Offline fallback snapshot covers all 36 States/UTs, 36 Maharashtra districts, and 358 Maharashtra talukas. Complete India districts/subdistricts and Maharashtra villages are stored in Supabase PostgreSQL."
   },
   "states": [
-    { "lgd_code": 28, "name": "Andhra Pradesh", "entity_type": "State", "svg_id": "ap" },
-    { "lgd_code": 12, "name": "Arunachal Pradesh", "entity_type": "State", "svg_id": "ar" },
-    { "lgd_code": 18, "name": "Assam", "entity_type": "State", "svg_id": "as" },
-    { "lgd_code": 10, "name": "Bihar", "entity_type": "State", "svg_id": "br" },
-    { "lgd_code": 22, "name": "Chhattisgarh", "entity_type": "State", "svg_id": "ct" },
-    { "lgd_code": 30, "name": "Goa", "entity_type": "State", "svg_id": "ga" },
-    { "lgd_code": 24, "name": "Gujarat", "entity_type": "State", "svg_id": "gj" },
-    { "lgd_code": 6, "name": "Haryana", "entity_type": "State", "svg_id": "hr" },
-    { "lgd_code": 2, "name": "Himachal Pradesh", "entity_type": "State", "svg_id": "hp" },
-    { "lgd_code": 20, "name": "Jharkhand", "entity_type": "State", "svg_id": "jh" },
-    { "lgd_code": 29, "name": "Karnataka", "entity_type": "State", "svg_id": "ka" },
-    { "lgd_code": 32, "name": "Kerala", "entity_type": "State", "svg_id": "kl" },
-    { "lgd_code": 23, "name": "Madhya Pradesh", "entity_type": "State", "svg_id": "mp" },
-    { "lgd_code": 27, "name": "Maharashtra", "entity_type": "State", "svg_id": "mh" },
-    { "lgd_code": 14, "name": "Manipur", "entity_type": "State", "svg_id": "mn" },
-    { "lgd_code": 17, "name": "Meghalaya", "entity_type": "State", "svg_id": "ml" },
-    { "lgd_code": 15, "name": "Mizoram", "entity_type": "State", "svg_id": "mz" },
-    { "lgd_code": 13, "name": "Nagaland", "entity_type": "State", "svg_id": "nl" },
-    { "lgd_code": 21, "name": "Odisha", "entity_type": "State", "svg_id": "or" },
-    { "lgd_code": 3, "name": "Punjab", "entity_type": "State", "svg_id": "pb" },
-    { "lgd_code": 8, "name": "Rajasthan", "entity_type": "State", "svg_id": "rj" },
-    { "lgd_code": 11, "name": "Sikkim", "entity_type": "State", "svg_id": "sk" },
-    { "lgd_code": 33, "name": "Tamil Nadu", "entity_type": "State", "svg_id": "tn" },
-    { "lgd_code": 36, "name": "Telangana", "entity_type": "State", "svg_id": "tg" },
-    { "lgd_code": 16, "name": "Tripura", "entity_type": "State", "svg_id": "tr" },
-    { "lgd_code": 9, "name": "Uttar Pradesh", "entity_type": "State", "svg_id": "up" },
-    { "lgd_code": 5, "name": "Uttarakhand", "entity_type": "State", "svg_id": "ut" },
-    { "lgd_code": 19, "name": "West Bengal", "entity_type": "State", "svg_id": "wb" },
-    { "lgd_code": 35, "name": "Andaman and Nicobar Islands", "entity_type": "Union Territory", "svg_id": "an" },
-    { "lgd_code": 4, "name": "Chandigarh", "entity_type": "Union Territory", "svg_id": "ch" },
-    { "lgd_code": 38, "name": "Dadra and Nagar Haveli and Daman and Diu", "entity_type": "Union Territory", "svg_id": "dn" },
-    { "lgd_code": 7, "name": "Delhi", "entity_type": "Union Territory", "svg_id": "dl" },
-    { "lgd_code": 1, "name": "Jammu and Kashmir", "entity_type": "Union Territory", "svg_id": "jk" },
-    { "lgd_code": 37, "name": "Ladakh", "entity_type": "Union Territory", "svg_id": "la" },
-    { "lgd_code": 31, "name": "Lakshadweep", "entity_type": "Union Territory", "svg_id": "ld" },
-    { "lgd_code": 34, "name": "Puducherry", "entity_type": "Union Territory", "svg_id": "py" }
+    {
+      "lgd_code": 28,
+      "name": "Andhra Pradesh",
+      "entity_type": "State",
+      "svg_id": "ap",
+      "subdistrict_term": "Mandal",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 12,
+      "name": "Arunachal Pradesh",
+      "entity_type": "State",
+      "svg_id": "ar",
+      "subdistrict_term": "Circle",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 18,
+      "name": "Assam",
+      "entity_type": "State",
+      "svg_id": "as",
+      "subdistrict_term": "Circle",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 10,
+      "name": "Bihar",
+      "entity_type": "State",
+      "svg_id": "br",
+      "subdistrict_term": "C.D. Block",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 22,
+      "name": "Chhattisgarh",
+      "entity_type": "State",
+      "svg_id": "ct",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 30,
+      "name": "Goa",
+      "entity_type": "State",
+      "svg_id": "ga",
+      "subdistrict_term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 24,
+      "name": "Gujarat",
+      "entity_type": "State",
+      "svg_id": "gj",
+      "subdistrict_term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 6,
+      "name": "Haryana",
+      "entity_type": "State",
+      "svg_id": "hr",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 2,
+      "name": "Himachal Pradesh",
+      "entity_type": "State",
+      "svg_id": "hp",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 20,
+      "name": "Jharkhand",
+      "entity_type": "State",
+      "svg_id": "jh",
+      "subdistrict_term": "C.D. Block",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 29,
+      "name": "Karnataka",
+      "entity_type": "State",
+      "svg_id": "ka",
+      "subdistrict_term": "Taluk",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 32,
+      "name": "Kerala",
+      "entity_type": "State",
+      "svg_id": "kl",
+      "subdistrict_term": "Taluk",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 23,
+      "name": "Madhya Pradesh",
+      "entity_type": "State",
+      "svg_id": "mp",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 27,
+      "name": "Maharashtra",
+      "entity_type": "State",
+      "svg_id": "mh",
+      "subdistrict_term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 14,
+      "name": "Manipur",
+      "entity_type": "State",
+      "svg_id": "mn",
+      "subdistrict_term": "Sub-Division",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 17,
+      "name": "Meghalaya",
+      "entity_type": "State",
+      "svg_id": "ml",
+      "subdistrict_term": "C.D. Block",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 15,
+      "name": "Mizoram",
+      "entity_type": "State",
+      "svg_id": "mz",
+      "subdistrict_term": "R.D. Block",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 13,
+      "name": "Nagaland",
+      "entity_type": "State",
+      "svg_id": "nl",
+      "subdistrict_term": "Circle",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 21,
+      "name": "Odisha",
+      "entity_type": "State",
+      "svg_id": "or",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3,
+      "name": "Punjab",
+      "entity_type": "State",
+      "svg_id": "pb",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 8,
+      "name": "Rajasthan",
+      "entity_type": "State",
+      "svg_id": "rj",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 11,
+      "name": "Sikkim",
+      "entity_type": "State",
+      "svg_id": "sk",
+      "subdistrict_term": "Sub-Division",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 33,
+      "name": "Tamil Nadu",
+      "entity_type": "State",
+      "svg_id": "tn",
+      "subdistrict_term": "Taluk",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 36,
+      "name": "Telangana",
+      "entity_type": "State",
+      "svg_id": "tg",
+      "subdistrict_term": "Mandal",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 16,
+      "name": "Tripura",
+      "entity_type": "State",
+      "svg_id": "tr",
+      "subdistrict_term": "Sub-Division",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 9,
+      "name": "Uttar Pradesh",
+      "entity_type": "State",
+      "svg_id": "up",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 5,
+      "name": "Uttarakhand",
+      "entity_type": "State",
+      "svg_id": "ut",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 19,
+      "name": "West Bengal",
+      "entity_type": "State",
+      "svg_id": "wb",
+      "subdistrict_term": "C.D. Block",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 35,
+      "name": "Andaman and Nicobar Islands",
+      "entity_type": "Union Territory",
+      "svg_id": "an",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4,
+      "name": "Chandigarh",
+      "entity_type": "Union Territory",
+      "svg_id": "ch",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 38,
+      "name": "Dadra and Nagar Haveli and Daman and Diu",
+      "entity_type": "Union Territory",
+      "svg_id": "dn",
+      "subdistrict_term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 7,
+      "name": "Delhi",
+      "entity_type": "Union Territory",
+      "svg_id": "dl",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 1,
+      "name": "Jammu and Kashmir",
+      "entity_type": "Union Territory",
+      "svg_id": "jk",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 37,
+      "name": "Ladakh",
+      "entity_type": "Union Territory",
+      "svg_id": "la",
+      "subdistrict_term": "Tehsil",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 31,
+      "name": "Lakshadweep",
+      "entity_type": "Union Territory",
+      "svg_id": "ld",
+      "subdistrict_term": "Sub-Division",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 34,
+      "name": "Puducherry",
+      "entity_type": "Union Territory",
+      "svg_id": "py",
+      "subdistrict_term": "Taluk",
+      "source_date": "2026-12-08"
+    }
   ],
   "districts": [
-    { "lgd_code": 466, "state_lgd_code": 27, "name": "Ahilyanagar", "former_name": "Ahmednagar", "local_name": "अहिल्यानगर" },
-    { "lgd_code": 467, "state_lgd_code": 27, "name": "Akola", "former_name": null, "local_name": "अकोला" },
-    { "lgd_code": 468, "state_lgd_code": 27, "name": "Amravati", "former_name": null, "local_name": "अमरावती" },
-    { "lgd_code": 470, "state_lgd_code": 27, "name": "Beed", "former_name": null, "local_name": "बीड" },
-    { "lgd_code": 471, "state_lgd_code": 27, "name": "Bhandara", "former_name": null, "local_name": "भंडारा" },
-    { "lgd_code": 472, "state_lgd_code": 27, "name": "Buldhana", "former_name": null, "local_name": "बुलढाणा" },
-    { "lgd_code": 473, "state_lgd_code": 27, "name": "Chandrapur", "former_name": null, "local_name": "चंद्रपूर" },
-    { "lgd_code": 469, "state_lgd_code": 27, "name": "Chhatrapati Sambhajinagar", "former_name": "Aurangabad", "local_name": "छत्रपती संभाजीनगर" },
-    { "lgd_code": 488, "state_lgd_code": 27, "name": "Dharashiv", "former_name": "Osmanabad", "local_name": "धाराशिव" },
-    { "lgd_code": 474, "state_lgd_code": 27, "name": "Dhule", "former_name": null, "local_name": "धुळे" },
-    { "lgd_code": 475, "state_lgd_code": 27, "name": "Gadchiroli", "former_name": null, "local_name": "गडचिरोली" },
-    { "lgd_code": 476, "state_lgd_code": 27, "name": "Gondia", "former_name": null, "local_name": "गोंदिया" },
-    { "lgd_code": 477, "state_lgd_code": 27, "name": "Hingoli", "former_name": null, "local_name": "हिंगोली" },
-    { "lgd_code": 478, "state_lgd_code": 27, "name": "Jalgaon", "former_name": null, "local_name": "जळगाव" },
-    { "lgd_code": 479, "state_lgd_code": 27, "name": "Jalna", "former_name": null, "local_name": "जालना" },
-    { "lgd_code": 480, "state_lgd_code": 27, "name": "Kolhapur", "former_name": null, "local_name": "कोल्हापूर" },
-    { "lgd_code": 481, "state_lgd_code": 27, "name": "Latur", "former_name": null, "local_name": "लातूर" },
-    { "lgd_code": 482, "state_lgd_code": 27, "name": "Mumbai City", "former_name": null, "local_name": "मुंबई शहर" },
-    { "lgd_code": 483, "state_lgd_code": 27, "name": "Mumbai Suburban", "former_name": null, "local_name": "मुंबई उपनगर" },
-    { "lgd_code": 484, "state_lgd_code": 27, "name": "Nagpur", "former_name": null, "local_name": "नागपूर" },
-    { "lgd_code": 485, "state_lgd_code": 27, "name": "Nanded", "former_name": null, "local_name": "नांदेड" },
-    { "lgd_code": 486, "state_lgd_code": 27, "name": "Nandurbar", "former_name": null, "local_name": "नंदुरबार" },
-    { "lgd_code": 487, "state_lgd_code": 27, "name": "Nashik", "former_name": null, "local_name": "नाशिक" },
-    { "lgd_code": 665, "state_lgd_code": 27, "name": "Palghar", "former_name": null, "local_name": "पालघर" },
-    { "lgd_code": 489, "state_lgd_code": 27, "name": "Parbhani", "former_name": null, "local_name": "परभणी" },
-    { "lgd_code": 490, "state_lgd_code": 27, "name": "Pune", "former_name": null, "local_name": "पुणे" },
-    { "lgd_code": 491, "state_lgd_code": 27, "name": "Raigad", "former_name": null, "local_name": "रायगड" },
-    { "lgd_code": 492, "state_lgd_code": 27, "name": "Ratnagiri", "former_name": null, "local_name": "रत्नागिरी" },
-    { "lgd_code": 493, "state_lgd_code": 27, "name": "Sangli", "former_name": null, "local_name": "सांगली" },
-    { "lgd_code": 494, "state_lgd_code": 27, "name": "Satara", "former_name": null, "local_name": "सातारा" },
-    { "lgd_code": 495, "state_lgd_code": 27, "name": "Sindhudurg", "former_name": null, "local_name": "सिंधुदुर्ग" },
-    { "lgd_code": 496, "state_lgd_code": 27, "name": "Solapur", "former_name": null, "local_name": "सोलापूर" },
-    { "lgd_code": 497, "state_lgd_code": 27, "name": "Thane", "former_name": null, "local_name": "ठाणे" },
-    { "lgd_code": 498, "state_lgd_code": 27, "name": "Wardha", "former_name": null, "local_name": "वर्धा" },
-    { "lgd_code": 499, "state_lgd_code": 27, "name": "Washim", "former_name": null, "local_name": "वाशिम" },
-    { "lgd_code": 500, "state_lgd_code": 27, "name": "Yavatmal", "former_name": null, "local_name": "यवतमाळ" }
+    {
+      "lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Ahilyanagar",
+      "former_name": "Ahmednagar",
+      "local_name": "अहिल्यानगर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Akola",
+      "former_name": null,
+      "local_name": "अकोला",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Amravati",
+      "former_name": null,
+      "local_name": "अमरावती",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Beed",
+      "former_name": null,
+      "local_name": "बीड",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Bhandara",
+      "former_name": null,
+      "local_name": "भंडारा",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Buldhana",
+      "former_name": null,
+      "local_name": "बुलढाणा",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Chandrapur",
+      "former_name": null,
+      "local_name": "चंद्रपूर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Chhatrapati Sambhajinagar",
+      "former_name": "Aurangabad",
+      "local_name": "छत्रपती संभाजीनगर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Dharashiv",
+      "former_name": "Osmanabad",
+      "local_name": "धाराशिव",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 474,
+      "state_lgd_code": 27,
+      "name": "Dhule",
+      "former_name": null,
+      "local_name": "धुळे",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Gadchiroli",
+      "former_name": null,
+      "local_name": "गडचिरोली",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Gondia",
+      "former_name": null,
+      "local_name": "गोंदिया",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 477,
+      "state_lgd_code": 27,
+      "name": "Hingoli",
+      "former_name": null,
+      "local_name": "हिंगोली",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Jalgaon",
+      "former_name": null,
+      "local_name": "जळगाव",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Jalna",
+      "former_name": null,
+      "local_name": "जालना",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Kolhapur",
+      "former_name": null,
+      "local_name": "कोल्हापूर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Latur",
+      "former_name": null,
+      "local_name": "लातूर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 482,
+      "state_lgd_code": 27,
+      "name": "Mumbai City",
+      "former_name": null,
+      "local_name": "मुंबई शहर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 483,
+      "state_lgd_code": 27,
+      "name": "Mumbai Suburban",
+      "former_name": null,
+      "local_name": "मुंबई उपनगर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Nagpur",
+      "former_name": null,
+      "local_name": "नागपूर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Nanded",
+      "former_name": null,
+      "local_name": "नांदेड",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Nandurbar",
+      "former_name": null,
+      "local_name": "नंदुरबार",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Nashik",
+      "former_name": null,
+      "local_name": "नाशिक",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Palghar",
+      "former_name": null,
+      "local_name": "पालघर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Parbhani",
+      "former_name": null,
+      "local_name": "परभणी",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Pune",
+      "former_name": null,
+      "local_name": "पुणे",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Raigad",
+      "former_name": null,
+      "local_name": "रायगड",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Ratnagiri",
+      "former_name": null,
+      "local_name": "रत्नागिरी",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Sangli",
+      "former_name": null,
+      "local_name": "सांगली",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Satara",
+      "former_name": null,
+      "local_name": "सातारा",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Sindhudurg",
+      "former_name": null,
+      "local_name": "सिंधुदुर्ग",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Solapur",
+      "former_name": null,
+      "local_name": "सोलापूर",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Thane",
+      "former_name": null,
+      "local_name": "ठाणे",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Wardha",
+      "former_name": null,
+      "local_name": "वर्धा",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Washim",
+      "former_name": null,
+      "local_name": "वाशिम",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Yavatmal",
+      "former_name": null,
+      "local_name": "यवतमाळ",
+      "source_date": "2026-12-08"
+    }
+  ],
+  "subdistricts": [
+    {
+      "lgd_code": 4201,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Akole",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4214,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Jamkhed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4213,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Karjat",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4203,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Kopargaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4209,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Nagar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4206,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Nevasa",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4211,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Parner",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4208,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Pathardi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4204,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Rahta",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4210,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Rahuri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4202,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Sangamner",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4207,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Shevgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4212,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Shrigonda",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4205,
+      "district_lgd_code": 466,
+      "state_lgd_code": 27,
+      "name": "Shrirampur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3991,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Akola",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3989,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Akot",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3990,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Balapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3994,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Barshitakli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3992,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Murtijapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3993,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Patur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3988,
+      "district_lgd_code": 467,
+      "state_lgd_code": 27,
+      "name": "Telhara",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4004,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Achalpur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4009,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Amravati",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4003,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Anjangaon Surji",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4010,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Bhatkuli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4013,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Chandur Railway",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4005,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Chandurbazar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4002,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Chikhaldara",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4011,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Daryapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4014,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Dhamangaon Railway",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4001,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Dharni",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4006,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Morshi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4012,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Nandgaon-Khandeshwar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4008,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Tiosa",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4007,
+      "district_lgd_code": 468,
+      "state_lgd_code": 27,
+      "name": "Warud",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4137,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Chhatrapati Sambhajinagar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4140,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Gangapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4133,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Kannad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4138,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Khuldabad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4141,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Paithan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4136,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Phulambri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4135,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Sillod",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4134,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Soegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4139,
+      "district_lgd_code": 469,
+      "state_lgd_code": 27,
+      "name": "Vaijapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4225,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Ambejogai",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4215,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Ashti",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4221,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Beed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4223,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Dharur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4218,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Georai",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4222,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Kaij",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4219,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Majalgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4224,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Parli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4216,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Patoda",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4217,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Shirur (Kasar)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4220,
+      "district_lgd_code": 470,
+      "state_lgd_code": 27,
+      "name": "Wadwani",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4039,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Bhandara",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4043,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Lakhandur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4041,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Lakhani",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4038,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Mohadi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4042,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Pauni",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4040,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Sakoli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4037,
+      "district_lgd_code": 471,
+      "state_lgd_code": 27,
+      "name": "Tumsar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3984,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Buldana",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3983,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Chikhli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3985,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Deolgaon Raja",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3975,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Jalgaon (Jamod)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3981,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Khamgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3987,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Lonar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3979,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Malkapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3982,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Mehkar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3980,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Motala",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3978,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Nandura",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3976,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Sangrampur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3977,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Shegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3986,
+      "district_lgd_code": 472,
+      "state_lgd_code": 27,
+      "name": "Sindkhed Raja",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4074,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Ballarpur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4070,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Bhadravati",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4067,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Brahmapuri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4071,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Chandrapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4065,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Chimur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4078,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Gondpipri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4076,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Jiwati",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4075,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Korpana",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4072,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Mul",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4066,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Nagbhid",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4073,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Pombhurna",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4077,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Rajura",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4068,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Sawali",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4069,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Sindewahi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4064,
+      "district_lgd_code": 473,
+      "state_lgd_code": 27,
+      "name": "Warora",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3959,
+      "district_lgd_code": 474,
+      "state_lgd_code": 27,
+      "name": "Dhule",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3958,
+      "district_lgd_code": 474,
+      "state_lgd_code": 27,
+      "name": "Sakri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3956,
+      "district_lgd_code": 474,
+      "state_lgd_code": 27,
+      "name": "Shirpur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3957,
+      "district_lgd_code": 474,
+      "state_lgd_code": 27,
+      "name": "Sindkhede",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4062,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Aheri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4053,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Armori",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4061,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Bhamragad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4058,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Chamorshi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4052,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Desaiganj (Vadasa)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4056,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Dhanora",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4060,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Etapalli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4057,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Gadchiroli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4055,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Korchi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4054,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Kurkheda",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4059,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Mulchera",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4063,
+      "district_lgd_code": 475,
+      "state_lgd_code": 27,
+      "name": "Sironcha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4047,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Amgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4050,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Arjuni Morgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4051,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Deori",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4046,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Gondiya",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4045,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Goregaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4049,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Sadak-Arjuni",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4048,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Salekasa",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4044,
+      "district_lgd_code": 476,
+      "state_lgd_code": 27,
+      "name": "Tirora",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4113,
+      "district_lgd_code": 477,
+      "state_lgd_code": 27,
+      "name": "Aundha (Nagnath)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4112,
+      "district_lgd_code": 477,
+      "state_lgd_code": 27,
+      "name": "Hingoli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4114,
+      "district_lgd_code": 477,
+      "state_lgd_code": 27,
+      "name": "Kalamnuri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4111,
+      "district_lgd_code": 477,
+      "state_lgd_code": 27,
+      "name": "Sengaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4115,
+      "district_lgd_code": 477,
+      "state_lgd_code": 27,
+      "name": "Vasmath",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3969,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Amalner",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3971,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Bhadgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3965,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Bhusawal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3964,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Bodvad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3972,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Chalisgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3960,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Chopda",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3968,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Dharangaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3967,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Erandol",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3966,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Jalgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3974,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Jamner",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3963,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Muktainagar",
+      "former_name": "Edlabad",
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3973,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Pachora",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3970,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Parola",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3962,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Raver",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3961,
+      "district_lgd_code": 478,
+      "state_lgd_code": 27,
+      "name": "Yawal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4129,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Ambad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4128,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Badnapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4125,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Bhokardan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4130,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Ghansawangi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4126,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Jafrabad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4127,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Jalna",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4132,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Mantha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4131,
+      "district_lgd_code": 479,
+      "state_lgd_code": 27,
+      "name": "Partur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4292,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Ajra",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4291,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Bhudargad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4294,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Chandgad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4293,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Gadhinglaj",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4288,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Gaganbawada",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4285,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Hatkanangle",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4290,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Kagal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4287,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Karvir",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4284,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Panhala",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4289,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Radhanagari",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4283,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Shahuwadi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4286,
+      "district_lgd_code": 480,
+      "state_lgd_code": 27,
+      "name": "Shirol",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4228,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Ahmadpur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4232,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Ausa",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4230,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Chakur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4234,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Deoni",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4229,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Jalkot",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4226,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Latur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4233,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Nilanga",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4227,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Renapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4231,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Shirur Anantpal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4235,
+      "district_lgd_code": 481,
+      "state_lgd_code": 27,
+      "name": "Udgir",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 7179,
+      "district_lgd_code": 483,
+      "state_lgd_code": 27,
+      "name": "Andheri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 7181,
+      "district_lgd_code": 483,
+      "state_lgd_code": 27,
+      "name": "Borivali",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 7180,
+      "district_lgd_code": 483,
+      "state_lgd_code": 27,
+      "name": "Kurla",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4036,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Bhiwapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4033,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Hingna",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4025,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Kalameshwar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4030,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Kamptee",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4024,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Katol",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4035,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Kuhi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4029,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Mauda",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4031,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Nagpur (Rural)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4032,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Nagpur (Urban)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4023,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Narkhed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4027,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Parseoni",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4028,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Ramtek",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4026,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Savner",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4034,
+      "district_lgd_code": 484,
+      "state_lgd_code": 27,
+      "name": "Umred",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4099,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Ardhapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4102,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Bhokar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4105,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Biloli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4110,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Deglur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4104,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Dharmabad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4098,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Hadgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4097,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Himayatnagar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4108,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Kandhar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4096,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Kinwat",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4107,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Loha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4095,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Mahur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4101,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Mudkhed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4109,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Mukhed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4106,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Naigaon (Khairgaon)",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4100,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Nanded",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4103,
+      "district_lgd_code": 485,
+      "state_lgd_code": 27,
+      "name": "Umri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3950,
+      "district_lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Akkalkuwa",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3951,
+      "district_lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Akrani",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3954,
+      "district_lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Nandurbar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3955,
+      "district_lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Nawapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3953,
+      "district_lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Shahade",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3952,
+      "district_lgd_code": 486,
+      "state_lgd_code": 27,
+      "name": "Talode",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4145,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Baglan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4148,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Chandvad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4144,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Deola",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4149,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Dindori",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4153,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Igatpuri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4143,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Kalwan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4146,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Malegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4147,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Nandgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4152,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Nashik",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4155,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Niphad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4150,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Peth",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4154,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Sinnar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4142,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Surgana",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4151,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Trimbakeshwar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4156,
+      "district_lgd_code": 487,
+      "state_lgd_code": 27,
+      "name": "Yevla",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4237,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Bhum",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4240,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Dharashiv",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4239,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Kalamb",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4242,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Lohara",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4243,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Omarga",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4236,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Paranda",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4241,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Tuljapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4238,
+      "district_lgd_code": 488,
+      "state_lgd_code": 27,
+      "name": "Washi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4122,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Gangakhed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4117,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Jintur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4119,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Manwath",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4123,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Palam",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4118,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Parbhani",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4120,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Pathri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4124,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Purna",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4116,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Selu",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4121,
+      "district_lgd_code": 489,
+      "state_lgd_code": 27,
+      "name": "Sonpeth",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4188,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Ambegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4199,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Baramati",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4198,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Bhor",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4195,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Daund",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4193,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Haveli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4200,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Indapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4187,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Junnar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4190,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Khed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4191,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Mawal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4192,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Mulshi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4194,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Pune City",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4196,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Purandhar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4197,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Rajgad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4189,
+      "district_lgd_code": 490,
+      "state_lgd_code": 27,
+      "name": "Shirur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4177,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Alibag",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4174,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Karjat",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4175,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Khalapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4185,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Mahad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4181,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Mangaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4184,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Mhasla",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4178,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Murud",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4173,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Panvel",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4176,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Pen",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4186,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Poladpur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4179,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Roha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4183,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Shrivardhan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4180,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Sudhagad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4182,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Tala",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4172,
+      "district_lgd_code": 491,
+      "state_lgd_code": 27,
+      "name": "Uran",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4269,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Chiplun",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4267,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Dapoli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4270,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Guhagar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4268,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Khed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4273,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Lanja",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4266,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Mandangad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4274,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Rajapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4271,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Ratnagiri",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4272,
+      "district_lgd_code": 492,
+      "state_lgd_code": 27,
+      "name": "Sangameshwar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4300,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Atpadi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4304,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Jat",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4298,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Kadegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4303,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Kavathemahankal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4299,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Khanapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4302,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Miraj",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4297,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Palus",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4295,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Shirala",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4301,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Tasgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4296,
+      "district_lgd_code": 493,
+      "state_lgd_code": 27,
+      "name": "Walwa",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4263,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Jaoli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4265,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Karad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4257,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Khandala",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4260,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Khatav",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4261,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Koregaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4255,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Mahabaleshwar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4259,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Man",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4264,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Patan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4258,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Phaltan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4262,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Satara",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4256,
+      "district_lgd_code": 494,
+      "state_lgd_code": 27,
+      "name": "Wai",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4275,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Devgad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4282,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Dodamarg",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4277,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Kankavli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4280,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Kudal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4278,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Malwan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4281,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Sawantwadi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4276,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Vaibhavvadi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4279,
+      "district_lgd_code": 495,
+      "state_lgd_code": 27,
+      "name": "Vengurla",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4254,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Akkalkot",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4246,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Barshi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4244,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Karmala",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4245,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Madha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4250,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Malshiras",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4252,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Mangalvedhe",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4248,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Mohol",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4249,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Pandharpur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4251,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Sangole",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4247,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Solapur North",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4253,
+      "district_lgd_code": 496,
+      "state_lgd_code": 27,
+      "name": "Solapur South",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4170,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Ambarnath",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4166,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Bhiwandi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4168,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Kalyan",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4171,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Murbad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4167,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Shahapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4165,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Thane",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4169,
+      "district_lgd_code": 497,
+      "state_lgd_code": 27,
+      "name": "Ulhasnagar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4017,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Arvi",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4015,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Ashti",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4020,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Deoli",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4021,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Hinganghat",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4016,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Karanja",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4022,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Samudrapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4018,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Seloo",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4019,
+      "district_lgd_code": 498,
+      "state_lgd_code": 27,
+      "name": "Wardha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3997,
+      "district_lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Karanja",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3995,
+      "district_lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Malegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3996,
+      "district_lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Mangrulpir",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3998,
+      "district_lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Manora",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4000,
+      "district_lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Risod",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 3999,
+      "district_lgd_code": 499,
+      "state_lgd_code": 27,
+      "name": "Washim",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4088,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Arni",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4080,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Babulgaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4083,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Darwha",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4084,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Digras",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4089,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Ghatanji",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4081,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Kalamb",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4090,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Kelapur",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4087,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Mahagaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4092,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Maregaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4079,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Ner",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4085,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Pusad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4091,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Ralegaon",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4086,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Umarkhed",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4094,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Wani",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4082,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Yavatmal",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4093,
+      "district_lgd_code": 500,
+      "state_lgd_code": 27,
+      "name": "Zari-Jamani",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4158,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Dahanu",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4160,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Jawhar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4161,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Mokhada",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4163,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Palghar",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4157,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Talasari",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4164,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Vasai",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4159,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Vikramgad",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    },
+    {
+      "lgd_code": 4162,
+      "district_lgd_code": 665,
+      "state_lgd_code": 27,
+      "name": "Wada",
+      "former_name": null,
+      "local_name": null,
+      "term": "Taluka",
+      "source_date": "2026-12-08"
+    }
   ]
 }
