@@ -17,6 +17,7 @@ BM25_PATH = os.path.join(BASE_DIR, "bm25.joblib")
 SCHEMES_PKL_PATH = os.path.join(BASE_DIR, "schemes.pkl")
 SCHEMES_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes.json")
 EXTRACTED_JSON_PATH = os.path.join(BASE_DIR, "rules", "schemes_extracted.json")
+LGD_JSON_PATH = os.path.join(BASE_DIR, "rules", "lgd_locations.json")
 
 STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",
           "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
@@ -32,7 +33,7 @@ EXPAND = {
     "senior": "old age pension senior citizen", "disabled": "disability divyang pension",
     "business": "loan entrepreneur startup msme", "house": "housing home awas",
 }
-state = {"vec": None, "mat": None, "bm25": None, "docs": None, "low": None, "schemes": [], "guides": {}, "source_to_id": {}}
+state = {"vec": None, "mat": None, "bm25": None, "docs": None, "low": None, "schemes": [], "guides": {}, "source_to_id": {}, "lgd": {"states": [], "districts": [], "metadata": {}}}
 resources = state  # backwards-compatible alias for tests and modules
 
 
@@ -59,6 +60,10 @@ async def lifespan(app):
                     for item in extracted_list
                     if item.get("source_file") and item.get("id")
                 }
+
+        if os.path.exists(LGD_JSON_PATH):
+            with open(LGD_JSON_PATH, "r", encoding="utf-8") as f:
+                state["lgd"] = json.load(f)
 
         mode = "bm25" if state["bm25"] is not None else "tfidf"
         print(f"Server ready ({mode}). Loaded {len(state['docs'])} documents and {len(state['schemes'])} scheme rules.")
@@ -291,3 +296,89 @@ def get_scheme_guide(scheme_id: str):
         status_code=status.HTTP_404_NOT_FOUND,
         detail=f"Scheme with ID '{scheme_id}' not found.",
     )
+
+
+def _load_lgd() -> Dict[str, Any]:
+    lgd = state.get("lgd") or {}
+    if not lgd.get("states") and os.path.exists(LGD_JSON_PATH):
+        with open(LGD_JSON_PATH, "r", encoding="utf-8") as f:
+            lgd = json.load(f)
+            state["lgd"] = lgd
+    return lgd
+
+
+@app.get("/api/v1/locations/states")
+def list_lgd_states():
+    lgd = _load_lgd()
+    return {
+        "metadata": lgd.get("metadata", {}),
+        "total": len(lgd.get("states", [])),
+        "states": lgd.get("states", []),
+    }
+
+
+@app.get("/api/v1/locations/states/{state_code}/districts")
+def list_lgd_districts_by_state(state_code: int, q: Optional[str] = Query(default=None, max_length=120)):
+    lgd = _load_lgd()
+    matched_state = next((s for s in lgd.get("states", []) if s["lgd_code"] == state_code), None)
+    if not matched_state:
+        raise HTTPException(status_code=404, detail=f"State LGD code {state_code} not found")
+    dists = [d for d in lgd.get("districts", []) if d["state_lgd_code"] == state_code]
+    if q:
+        ql = q.strip().lower()
+        dists = [
+            d for d in dists
+            if ql in d["name"].lower() or (d.get("former_name") and ql in d["former_name"].lower())
+        ]
+    return {
+        "state": matched_state,
+        "total": len(dists),
+        "districts": dists,
+        "district_data_status": "verified_official_lgd" if dists else "state_only_pending_lgd_import",
+    }
+
+
+@app.get("/api/v1/locations/districts/{district_code}")
+def get_lgd_district(district_code: int):
+    lgd = _load_lgd()
+    dist = next((d for d in lgd.get("districts", []) if d["lgd_code"] == district_code), None)
+    if not dist:
+        raise HTTPException(status_code=404, detail=f"District LGD code {district_code} not found")
+    parent_state = next((s for s in lgd.get("states", []) if s["lgd_code"] == dist["state_lgd_code"]), None)
+    return {"district": dist, "state": parent_state}
+
+
+class RecommendationRequest(BaseModel):
+    profile: UserProfile = Field(default_factory=UserProfile)
+    query: Optional[str] = Field(default=None, max_length=500)
+    limit: int = Field(default=30, ge=1, le=100)
+
+
+@app.post("/api/v1/schemes/recommendations")
+def recommend_schemes(req: RecommendationRequest):
+    if not state["schemes"]:
+        raise HTTPException(status_code=503, detail="Scheme rules database not available.")
+    target_state = (req.profile.state or "").strip().lower()
+    evaluated = []
+    for s in state["schemes"]:
+        states = [str(x).strip().lower() for x in (s.get("criteria", {}).get("states") or [])]
+        if target_state and states and target_state not in states:
+            continue
+        res = evaluate_scheme_eligibility(s, req.profile)
+        evaluated.append({
+            "scheme_id": res.scheme_id,
+            "scheme_name": res.scheme_name,
+            "scope": "national" if not states else "state",
+            "status": res.status,
+            "reasons": res.reasons,
+            "missing_info": res.missing_info,
+            "official_link": s.get("official_link"),
+            "source_file": s.get("source_file"),
+        })
+    order = {"eligible": 0, "unknown": 1, "not_eligible": 2}
+    evaluated.sort(key=lambda r: (order.get(r["status"], 3), 0 if r["scope"] == "state" else 1))
+    return {
+        "total_applicable": len(evaluated),
+        "state": req.profile.state,
+        "results": evaluated[: req.limit],
+    }
