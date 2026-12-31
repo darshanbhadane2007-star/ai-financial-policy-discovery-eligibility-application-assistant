@@ -18,10 +18,10 @@ interface LandingSectionsProps {
 }
 
 const STATS = [
-  { value: '4,695', label: 'Government schemes indexed' },
-  { value: 'Rule-based', label: 'Deterministic eligibility checks' },
-  { value: 'TF-IDF', label: 'Lightweight search engine' },
-  { value: 'Free', label: 'Scheme discovery & guidance' },
+  { value: '4,695+', label: 'Central & state schemes' },
+  { value: '36 States/UTs', label: '790 districts & 7,112 talukas/circles' },
+  { value: '6.77L+ Villages', label: 'Official Government LGD directory' },
+  { value: 'BM25 + Rules', label: 'Hybrid search & deterministic checks' },
 ];
 
 const STEPS = [
@@ -86,7 +86,7 @@ const FAQS = [
   },
   {
     q: 'How is my eligibility evaluated?',
-    a: 'We combine TF-IDF retrieval to surface relevant schemes with a deterministic rule engine that checks your applicant profile against scheme-specific conditions.',
+    a: 'We combine hybrid BM25 + TF-IDF retrieval (with state and district awareness) to surface relevant schemes, then evaluate eligibility using a deterministic rule engine against official scheme conditions.',
   },
   {
     q: 'Is discovering schemes free?',
