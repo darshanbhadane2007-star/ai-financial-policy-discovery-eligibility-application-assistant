@@ -17,40 +17,42 @@ type BtnSize = 'sm' | 'md' | 'lg';
 export function Button({
   variant = 'primary',
   size = 'md',
+  loading = false,
+  disabled,
   className,
   children,
   ...rest
 }: {
   variant?: BtnVariant;
   size?: BtnSize;
+  loading?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  // Primary variant uses the shiny animated button
-  if (variant === 'primary') {
-    const sizeClass = { sm: 'shiny-sm', md: 'shiny-md', lg: 'shiny-lg' }[size];
-    return (
-      <button className={cx('shiny-cta', sizeClass, className)} {...rest}>
-        <span>{children}</span>
-      </button>
-    );
-  }
-
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-[8px] font-medium transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-ring)]';
+    'inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-[0.5px] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-ring)] cursor-pointer';
   const sizes: Record<BtnSize, string> = {
-    sm: 'text-[13px] px-3 h-8',
-    md: 'text-sm px-4 h-10',
-    lg: 'text-[15px] px-5 h-12',
+    sm: 'text-xs px-3 h-8',
+    md: 'text-[13.5px] px-4 h-9.5',
+    lg: 'text-sm px-5 h-11',
   };
-  const nonPrimaryVariants = {
-    secondary: 'bg-surface text-ink border border-line-strong hover:border-brand hover:text-brand',
-    ghost: 'text-ink-700 hover:bg-surface-sunken',
-    danger: 'bg-fail text-white hover:brightness-95',
+  const variants: Record<BtnVariant, string> = {
+    primary: 'bg-brand text-white shadow-[0_1px_2px_rgba(4,120,87,0.22)] hover:bg-brand-600',
+    secondary: 'bg-surface text-ink border border-line-strong shadow-[var(--shadow-card)] hover:bg-surface-sunken hover:border-ink/20',
+    ghost: 'text-ink-700 hover:bg-surface-sunken hover:text-ink',
+    danger: 'bg-fail text-white shadow-[0_1px_2px_rgba(180,35,24,0.22)] hover:brightness-95',
   };
   return (
     <button
-      className={cx(base, sizes[size], nonPrimaryVariants[variant as 'secondary' | 'ghost' | 'danger'], className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={cx(base, sizes[size], variants[variant], className)}
       {...rest}
     >
+      {loading && (
+        <span
+          aria-hidden="true"
+          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+        />
+      )}
       {children}
     </button>
   );
@@ -73,7 +75,7 @@ export function Card({
     <As
       className={cx(
         'bg-surface border border-line rounded-[var(--radius)] shadow-[var(--shadow-card)]',
-        interactive && 'transition-all hover:shadow-[var(--shadow-lift)] hover:border-line-strong',
+        interactive && 'transition-[border-color,box-shadow] duration-150 hover:shadow-[var(--shadow-lift)] hover:border-line-strong',
         className,
       )}
       {...rest}
@@ -98,7 +100,7 @@ export function Badge({
   const tones: Record<string, string> = {
     neutral: 'bg-surface-sunken text-muted border-line',
     brand: 'bg-brand-050 text-brand border-[color:var(--color-brand)]/20',
-    accent: 'bg-accent-050 text-accent border-[color:var(--color-accent)]/25',
+    accent: 'bg-accent-050 text-accent border-[color:var(--color-accent)]/20',
     pass: 'bg-pass-050 text-pass border-[color:var(--color-pass)]/20',
     fail: 'bg-fail-050 text-fail border-[color:var(--color-fail)]/20',
     review: 'bg-review-050 text-review border-[color:var(--color-review)]/25',
@@ -106,7 +108,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap tabular-nums',
         tones[tone],
         className,
       )}
@@ -212,16 +214,34 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[color:var(--color-ink)]/40" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className="fp-fade-in relative w-full max-w-lg rounded-[var(--radius)] bg-surface shadow-[var(--shadow-lift)]">
-        <div className="border-b border-line px-6 py-4">
-          <h3 className="text-lg font-semibold text-ink">{title}</h3>
+      <div className="absolute inset-0 bg-[color:var(--color-ink)]/40 backdrop-blur-[1px]" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fp-fade-in relative w-full max-w-lg rounded-[var(--radius)] border border-line bg-surface shadow-[var(--shadow-lift)]"
+      >
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <h3 className="text-base font-semibold text-ink">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-md p-1 text-muted hover:bg-surface-sunken hover:text-ink"
+          >
+            <Icon name="x" size={16} />
+          </button>
         </div>
         <div className="px-6 py-5 text-sm text-ink-700">{children}</div>
-        {footer && <div className="flex justify-end gap-3 border-t border-line px-6 py-4">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2.5 border-t border-line px-6 py-4">{footer}</div>}
       </div>
     </div>
   );
@@ -294,21 +314,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed bottom-5 right-5 z-[60] flex flex-col gap-2">
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        className="pointer-events-none fixed bottom-5 right-5 z-[60] flex max-w-sm flex-col gap-2"
+      >
         {items.map((t) => (
           <div
             key={t.id}
+            role="status"
             className={cx(
-              'fp-fade-in flex items-center gap-2.5 rounded-[10px] border bg-surface px-4 py-3 text-sm shadow-[var(--shadow-lift)]',
+              'pointer-events-auto fp-fade-in flex items-center gap-2.5 rounded-lg border bg-surface px-3.5 py-2.5 text-[13px] shadow-[var(--shadow-lift)]',
               t.tone === 'success' && 'border-[color:var(--color-pass)]/25',
               t.tone === 'error' && 'border-[color:var(--color-fail)]/25',
               t.tone === 'info' && 'border-line',
             )}
           >
-            <span className={cx(t.tone === 'success' && 'text-pass', t.tone === 'error' && 'text-fail', t.tone === 'info' && 'text-brand')}>
-              <Icon name={t.tone === 'success' ? 'check' : t.tone === 'error' ? 'x-circle' : 'info'} />
+            <span className={cx('shrink-0', t.tone === 'success' && 'text-pass', t.tone === 'error' && 'text-fail', t.tone === 'info' && 'text-brand')}>
+              <Icon name={t.tone === 'success' ? 'check' : t.tone === 'error' ? 'x-circle' : 'info'} size={16} />
             </span>
-            <span className="text-ink">{t.msg}</span>
+            <span className="flex-1 text-ink">{t.msg}</span>
+            <button
+              type="button"
+              onClick={() => setItems((s) => s.filter((x) => x.id !== t.id))}
+              aria-label="Dismiss notification"
+              className="rounded p-0.5 text-faint hover:bg-surface-sunken hover:text-ink"
+            >
+              <Icon name="x" size={13} />
+            </button>
           </div>
         ))}
       </div>
