@@ -159,7 +159,7 @@ def search(req: SearchRequest):
         scores = (state["mat"] @ q.T).toarray().ravel()
         active_mode = "tfidf"
 
-    scores = apply_state_boost(scores, ql, state["low"], STATE_PATTERNS, boost=1.5)
+    scores = apply_state_boost(scores, expanded.lower(), state["low"], STATE_PATTERNS, boost=1.5)
     max_s = float(scores.max()) if len(scores) else 0.0
     if max_s > 1.0:
         scores = scores / max_s
