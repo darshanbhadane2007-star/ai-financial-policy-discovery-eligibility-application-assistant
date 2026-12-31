@@ -4,12 +4,85 @@ Uses only Python stdlib + NumPy + SciPy + scikit-learn (already installed).
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+LGD_JSON_PATH = Path(__file__).resolve().parent / "rules" / "lgd_locations.json"
+_GEO_CACHE: dict[str, set[str]] | None = None
+_GEO_SKIP = frozenset({
+    "north", "south", "east", "west", "central", "city", "rural", "urban",
+    "town", "new", "old", "upper", "lower", "block", "circle", "taluka",
+    "tehsil", "mandal", "taluk", "model", "ward", "area", "district",
+    "india", "state", "scheme", "farmer", "student", "women", "health",
+    "pension", "loan", "housing", "grant", "income", "education", "school",
+    "college", "water", "road", "home", "bank", "work", "jobs", "child",
+})
+
+
+def _load_geo_lookup() -> dict[str, set[str]]:
+    """Map unambiguous official LGD district/former/sub-district names to parent State names."""
+    global _GEO_CACHE
+    if _GEO_CACHE is not None:
+        return _GEO_CACHE
+    lookup: dict[str, set[str]] = {}
+    try:
+        if LGD_JSON_PATH.exists():
+            data = json.loads(LGD_JSON_PATH.read_text(encoding="utf-8"))
+            state_by_code = {int(s["lgd_code"]): str(s["name"]) for s in data.get("states", [])}
+            for d in data.get("districts", []):
+                st_name = state_by_code.get(int(d["state_lgd_code"]))
+                if not st_name:
+                    continue
+                for raw in (d.get("name"), d.get("former_name")):
+                    key = (raw or "").strip().lower()
+                    if len(key) >= 4 and key not in _GEO_SKIP:
+                        lookup.setdefault(key, set()).add(st_name)
+            # Only index unambiguous sub-districts that map to a single state
+            sub_map: dict[str, set[str]] = {}
+            for sub in data.get("subdistricts", []):
+                st_name = state_by_code.get(int(sub["state_lgd_code"]))
+                if not st_name:
+                    continue
+                for raw in (sub.get("name"), sub.get("former_name")):
+                    base = re.sub(r"\s*\([^)]*\)\s*", " ", raw or "").strip().lower()
+                    full = (raw or "").strip().lower()
+                    for key in {full, base}:
+                        if len(key) >= 5 and key not in _GEO_SKIP and key not in lookup:
+                            sub_map.setdefault(key, set()).add(st_name)
+            for k, states_set in sub_map.items():
+                if len(states_set) == 1:
+                    lookup[k] = states_set
+    except Exception:
+        pass
+    _GEO_CACHE = lookup
+    return _GEO_CACHE
+
+
+def resolve_geo_states(query: str) -> list[str]:
+    """Return official parent State names implied by district/former/sub-district mentions."""
+    ql = (query or "").lower()
+    if not ql:
+        return []
+    lookup = _load_geo_lookup()
+    if not lookup:
+        return []
+    found: set[str] = set()
+    # Check unambiguous 1-token and 2-token spans against LGD directory
+    tokens = TOKEN_RE.findall(ql)
+    candidates = list(tokens)
+    candidates.extend(f"{tokens[i]} {tokens[i+1]}" for i in range(len(tokens) - 1))
+    candidates.extend(f"{tokens[i]} {tokens[i+1]} {tokens[i+2]}" for i in range(len(tokens) - 2))
+    for cand in candidates:
+        matched = lookup.get(cand)
+        if matched and len(matched) == 1:
+            found.update(matched)
+    return sorted(found)
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 STOPWORDS = frozenset({
@@ -48,7 +121,11 @@ def tokenize(text: str) -> list[str]:
 
 def expand_query(query: str) -> str:
     words = set(TOKEN_RE.findall((query or "").lower()))
-    extra = " ".join(v for k, v in EXPAND.items() if k in words)
+    extra_parts = [v for k, v in EXPAND.items() if k in words]
+    geo_states = resolve_geo_states(query)
+    if geo_states:
+        extra_parts.extend(s.lower() for s in geo_states)
+    extra = " ".join(extra_parts)
     return f"{query} {extra}".strip()
 
 
