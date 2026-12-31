@@ -190,12 +190,20 @@ export function getSchemeStates(criteria?: Record<string, unknown> | null): stri
   return [];
 }
 
+// Short TTL client caches for public read-only catalog data (cuts redundant RPCs on navigation)
+const CATALOG_TTL_MS = 2 * 60 * 1000;
+let breakdownCache: { value: CatalogBreakdown; expiresAt: number } | null = null;
+const schemeQueryCache = new Map<string, { value: { items: CatalogScheme[]; total: number }; expiresAt: number }>();
+
 // ─── Catalog (public Supabase tables + RPC) ────────────────────────────────
 export async function fetchCatalogBreakdown(): Promise<CatalogBreakdown | null> {
   if (!isSupabaseConfigured) return null;
+  if (breakdownCache && Date.now() < breakdownCache.expiresAt) return breakdownCache.value;
   const { data, error } = await supabase.rpc('dashboard_catalog_breakdown');
   if (error || !data) return null;
-  return data as CatalogBreakdown;
+  const value = data as CatalogBreakdown;
+  breakdownCache = { value, expiresAt: Date.now() + CATALOG_TTL_MS };
+  return value;
 }
 
 export interface SchemeQueryOpts {
@@ -214,11 +222,15 @@ export async function queryCatalogSchemes(
   if (!isSupabaseConfigured) return { items: [], total: 0 };
   const limit = Math.max(1, Math.min(60, opts.limit ?? 18));
   const offset = Math.max(0, opts.offset ?? 0);
+  const cacheKey = JSON.stringify({ q: opts.q?.trim() || '', s: opts.sector || '', l: opts.level || 'all', st: opts.state?.trim() || '', so: opts.sort || 'relevance', limit, offset });
+  const cached = schemeQueryCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.value;
 
+  // Select lean summary columns for list/search cards (full prose is fetched on demand in guide/detail)
   let q = supabase
     .from('schemes')
     .select(
-      'scheme_id, name, ministry, purpose, category, benefit_type, benefit_summary, application_url, official_source, last_verified, overview, who_can_apply, eligibility_conditions, required_documents_text, application_steps_text, criteria',
+      'scheme_id, name, ministry, purpose, category, benefit_type, benefit_summary, application_url, official_source, last_verified, criteria',
       { count: 'exact' }
     );
 
@@ -256,7 +268,10 @@ export async function queryCatalogSchemes(
 
   const { data, count, error } = await q.range(offset, offset + limit - 1);
   if (error) throw error;
-  return { items: (data ?? []) as CatalogScheme[], total: count ?? (data?.length ?? 0) };
+  const result = { items: (data ?? []) as CatalogScheme[], total: count ?? (data?.length ?? 0) };
+  if (schemeQueryCache.size > 60) schemeQueryCache.clear();
+  schemeQueryCache.set(cacheKey, { value: result, expiresAt: Date.now() + CATALOG_TTL_MS });
+  return result;
 }
 
 export async function fetchSchemeById(schemeId: string): Promise<CatalogScheme | null> {
