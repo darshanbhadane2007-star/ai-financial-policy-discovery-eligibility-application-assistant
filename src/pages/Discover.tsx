@@ -276,7 +276,12 @@ export function Discover() {
                   )}
                 </div>
 
-                <h3 className="line-clamp-2 text-sm font-semibold text-foreground">{s.name}</h3>
+                <Link
+                  to={`/schemes/${encodeURIComponent(s.scheme_id)}`}
+                  className="line-clamp-2 text-sm font-semibold text-foreground hover:text-emerald-700"
+                >
+                  {s.name}
+                </Link>
                 <p className="mt-1 truncate text-xs text-muted-foreground">
                   {s.ministry || s.category || 'Government department'}
                 </p>
@@ -286,7 +291,7 @@ export function Discover() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-3">
                   <Link
-                    to={`/guide?scheme=${encodeURIComponent(s.scheme_id)}`}
+                    to={`/schemes/${encodeURIComponent(s.scheme_id)}`}
                     className="rounded-md bg-emerald-700 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-800"
                   >
                     View Details
