@@ -9,12 +9,14 @@ import {
   FolderLock,
   HelpCircle,
   Layers,
+  MapPin,
   Scale,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { Link, useNavigate } from '../lib/router';
 import { useAuth } from '../lib/context/AuthContext';
+import { fetchUserLocation, type UserLocationRecord } from '../lib/locationApi';
 import {
   fetchApplications,
   fetchAssessments,
@@ -91,6 +93,7 @@ export function Dashboard() {
   const [applications, setApplications] = useState<UserApplication[]>([]);
   const [topNational, setTopNational] = useState<CatalogScheme[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>(loadCompareIds);
+  const [userLocation, setUserLocation] = useState<UserLocationRecord | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -107,20 +110,27 @@ export function Dashboard() {
       fetchSavedSchemes(user).catch(() => []),
       fetchApplications(user).catch(() => []),
       queryCatalogSchemes({ level: 'national', limit: 6 }).catch(() => ({ items: [], total: 0 })),
-    ]).then(([bd, asmt, sv, apps, nat]) => {
+      fetchUserLocation(user).catch(() => null),
+    ]).then(([bd, asmt, sv, apps, nat, loc]) => {
       if (!active) return;
       setBreakdown(bd);
       setAssessments(asmt);
       setSaved(sv);
       setApplications(apps);
       setTopNational(nat.items);
+      setUserLocation(loc);
       setLoading(false);
     });
     const onCmp = () => setCompareIds(loadCompareIds());
+    const onLoc = () => {
+      fetchUserLocation(user).then((loc) => { if (active) setUserLocation(loc); }).catch(() => {});
+    };
     window.addEventListener('schemeguide_compare_change', onCmp);
+    window.addEventListener('schemeguide_location_change', onLoc);
     return () => {
       active = false;
       window.removeEventListener('schemeguide_compare_change', onCmp);
+      window.removeEventListener('schemeguide_location_change', onLoc);
     };
   }, [user]);
 
@@ -211,10 +221,24 @@ export function Dashboard() {
       {/* Split Hero: Crisp unobstructed 16:9 4K photo on right, zero white-wash hiding the image */}
       <section className="grid items-stretch gap-6 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-card)] lg:grid-cols-12">
         <div className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-5">
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {breakdown ? `${breakdown.total_schemes.toLocaleString('en-IN')} Central & State Schemes` : 'Evidence-Backed Discovery'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {breakdown ? `${breakdown.total_schemes.toLocaleString('en-IN')} Central & State Schemes` : 'Evidence-Backed Discovery'}
+            </span>
+            <Link
+              to="/onboarding"
+              className="inline-flex w-fit items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+            >
+              <MapPin className="h-3 w-3 text-emerald-700" aria-hidden="true" />
+              <span>
+                {userLocation?.state_name
+                  ? `${userLocation.state_name}${userLocation.district_name ? ` · ${userLocation.district_name}` : ''}`
+                  : 'Set location'}
+              </span>
+              <span className="text-emerald-700">· Edit</span>
+            </Link>
+          </div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Welcome back, {firstName}
           </h1>
@@ -489,7 +513,7 @@ export function Dashboard() {
                           {isCompared ? 'Comparing' : 'Compare'}
                         </button>
                         <Link
-                          to={`/guide?scheme=${encodeURIComponent(m.scheme_id)}`}
+                          to={`/schemes/${encodeURIComponent(m.scheme_id)}`}
                           className="rounded-md border border-border/60 px-2 py-1 text-[11px] font-medium text-foreground hover:bg-secondary"
                         >
                           Details
@@ -526,7 +550,7 @@ export function Dashboard() {
                           {isCompared ? 'Comparing' : 'Compare'}
                         </button>
                         <Link
-                          to={`/guide?scheme=${encodeURIComponent(s.scheme_id)}`}
+                          to={`/schemes/${encodeURIComponent(s.scheme_id)}`}
                           className="rounded-md border border-border/60 px-2 py-1 text-[11px] font-medium text-foreground hover:bg-secondary"
                         >
                           Details
