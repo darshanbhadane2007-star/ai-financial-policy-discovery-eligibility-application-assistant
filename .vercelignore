@@ -3,7 +3,8 @@
 data/
 server/
 tests/
-rules/
+rules/*
+!rules/lgd_locations.json
 *.joblib
 *.pkl
 *.index
