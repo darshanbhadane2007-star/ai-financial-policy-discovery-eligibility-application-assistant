@@ -23,7 +23,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from retrieval import BM25Index, expand_query, rrf_fuse  # noqa: E402
+from retrieval import BM25Index, expand_query, resolve_geo_states, rrf_fuse  # noqa: E402
 
 CSV_PATH = ROOT / "data" / "hf_schemes" / "Schemes.csv"
 SCHEMES_JSON = ROOT / "rules" / "schemes.json"
@@ -198,6 +198,30 @@ def main() -> None:
 
     best = max(results, key=lambda r: (r["ndcg_at_5"], r["mrr_at_5"], r["precision_at_5"]))
 
+    # Geo-entity retrieval audit using official LGD 790 districts + 7,112 sub-districts
+    geo_cases = [
+        ("Baksa farmer scheme", "Assam"),
+        ("Sribhumi education aid", "Assam"),
+        ("Karimganj scholarship", "Assam"),
+        ("Jalgaon scholarship", "Maharashtra"),
+        ("Amalner widow pension", "Maharashtra"),
+        ("Ahmednagar crop insurance", "Maharashtra"),
+        ("Prayagraj housing loan", "Uttar Pradesh"),
+        ("Belgaum msme subsidy", "Karnataka"),
+        ("Mysore student grant", "Karnataka"),
+        ("Muktainagar kisan scheme", "Maharashtra"),
+    ]
+    geo_checks = [
+        {
+            "query": q,
+            "expected_state": exp,
+            "resolved_states": resolve_geo_states(q),
+            "passed": exp in resolve_geo_states(q),
+        }
+        for q, exp in geo_cases
+    ]
+    geo_pass_rate = round(sum(1 for g in geo_checks if g["passed"]) / len(geo_checks), 4)
+
     report = {
         "benchmark_file": str(EVAL_QUERIES.relative_to(ROOT)).replace("\\", "/"),
         "note": "Keyword-judged IR benchmark on 20 curated citizen queries (not real user click logs).",
@@ -206,6 +230,13 @@ def main() -> None:
         "tfidf_size_mb": round(TFIDF_JOBLIB.stat().st_size / 1e6, 2),
         "schemes_pkl_size_mb": round(SCHEMES_PKL.stat().st_size / 1e6, 2),
         "retrieval_comparison": results,
+        "geo_entity_resolution": {
+            "source": "rules/lgd_locations.json (36 states, 790 districts, 7,112 sub-districts)",
+            "pass_rate": geo_pass_rate,
+            "passed": sum(1 for g in geo_checks if g["passed"]),
+            "total": len(geo_checks),
+            "cases": geo_checks,
+        },
         "selected_production_mode": best["mode"],
         "eligibility_policy": {
             "authoritative_engine": "rules/engine.py (deterministic)",
@@ -223,6 +254,8 @@ def main() -> None:
         "dataset_license": "CC-BY-4.0",
         "total_schemes": quality["merged_schemes"],
         "total_guides": quality["total_guides"],
+        "lgd_coverage": {"states": 36, "districts": 790, "subdistricts": 7112, "villages": 677843},
+        "geo_entity_resolution_pass_rate": geo_pass_rate,
         "bm25_size_mb": round(bm25_mb, 2),
         "retrieval_mode": best["mode"],
         "retrieval_hit_at_5": best["hit_at_5"],
