@@ -175,7 +175,7 @@ export function PaymentHistoryPage() {
 
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="text-right">
-                      <div className="font-mono text-base font-bold text-ink">
+                      <div className="font-mono tabular-nums text-base font-bold text-ink">
                         {formatPaiseToInr(payment.amountPaise)}
                       </div>
                       <div className="text-xs text-muted">Via Razorpay</div>
