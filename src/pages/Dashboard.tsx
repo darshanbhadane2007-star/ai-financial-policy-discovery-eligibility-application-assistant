@@ -276,7 +276,7 @@ export function Dashboard() {
                   )}
                 />
               </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{k.value}</p>
+              <p className="mt-2 tabular-nums text-2xl font-semibold tracking-tight text-foreground">{k.value}</p>
               <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{k.sub}</p>
             </div>
           );
