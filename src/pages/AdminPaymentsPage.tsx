@@ -146,21 +146,21 @@ export function AdminPaymentsPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Card className="p-4">
                 <p className="text-xs font-medium text-muted">Total Transactions</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-ink">{summary.totalTransactions}</p>
+                <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-ink">{summary.totalTransactions}</p>
                 <p className="mt-1 text-[11px] text-muted">
                   Captured: {summary.capturedCount} · Failed: {summary.failedCount} · Pending: {summary.pendingCount}
                 </p>
               </Card>
               <Card className="p-4">
                 <p className="text-xs font-medium text-muted">Gross Captured</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-brand">
+                <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-brand">
                   {formatPaiseToInr(summary.grossCapturedPaise)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted">INR service fees</p>
               </Card>
               <Card className="p-4">
                 <p className="text-xs font-medium text-muted">Total Refunded</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-fail">
+                <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-fail">
                   {formatPaiseToInr(summary.totalRefundedPaise)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted">
@@ -169,7 +169,7 @@ export function AdminPaymentsPage() {
               </Card>
               <Card className="p-4">
                 <p className="text-xs font-medium text-muted">Net Collected</p>
-                <p className="mt-1 font-mono text-2xl font-bold text-ink">
+                <p className="mt-1 font-mono tabular-nums text-2xl font-bold text-ink">
                   {formatPaiseToInr(summary.netCollectedPaise)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted">Captured minus refunded</p>
