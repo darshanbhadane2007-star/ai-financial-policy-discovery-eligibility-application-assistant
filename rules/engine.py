@@ -14,6 +14,8 @@ class UserProfile(BaseModel):
     annual_income: Optional[int] = Field(None, ge=0)
     state: Optional[str] = Field(None, max_length=100)
     district: Optional[str] = Field(None, max_length=100)
+    taluka: Optional[str] = Field(None, max_length=100)
+    village: Optional[str] = Field(None, max_length=100)
     gender: Optional[str] = Field(None, max_length=20)
     category: Optional[str] = Field(None, max_length=50)
     occupation: Optional[str] = Field(None, max_length=100)
