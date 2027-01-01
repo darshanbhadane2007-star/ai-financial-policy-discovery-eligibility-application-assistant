@@ -59,7 +59,7 @@ function json(data: unknown, status = 200, reqId = crypto.randomUUID()): Respons
       "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
       "X-Request-Id": reqId,
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
       "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Request-Id, apikey",
     },
   });
@@ -106,6 +106,24 @@ interface UserProfile {
   minority_status?: boolean;
   employment_status?: string;
 }
+
+const SUPPORTED_CRITERIA_KEYS = new Set([
+  "min_age",
+  "max_age",
+  "max_annual_income",
+  "states",
+  "gender",
+  "category",
+  "occupation",
+  "bpl_required",
+  "disability_required",
+  "min_disability_percentage",
+  "farmer_required",
+  "max_landholding_acres",
+  "widow_required",
+  "minority_required",
+  "rural_or_urban",
+]);
 
 // Deterministic eligibility engine — exact parity with rules/engine.py
 function evaluateEligibility(s: SchemeRow, p: UserProfile) {
@@ -235,10 +253,39 @@ function evaluateEligibility(s: SchemeRow, p: UserProfile) {
     else pass(`Residence area matches ${reqArea}`);
   }
 
-  const status = disqualified ? "not_eligible" : missing.length > 0 ? "unknown" : "eligible";
-  const decisionLabel = disqualified ? "NOT_ELIGIBLE" : missing.length > 0 ? "NEEDS_MORE_INFORMATION" : "ELIGIBLE";
+  const unverified: string[] = [];
+  for (const [k, v] of Object.entries(crit)) {
+    if (!SUPPORTED_CRITERIA_KEYS.has(k) && v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0)) {
+      unverified.push(`Unsupported structured criterion '${k}' requires portal verification`);
+    }
+  }
+  if (Array.isArray(s.eligibility_conditions)) {
+    for (const c of s.eligibility_conditions) {
+      const txt = String(c ?? "").trim();
+      if (txt) unverified.push(txt);
+    }
+  }
+  const hasStructuredCheck = verified.length > 0 || failed.length > 0 || missing.length > 0;
+  if (!hasStructuredCheck && unverified.length === 0) {
+    unverified.push("No structured eligibility rules extracted yet; verify on the official scheme portal");
+  }
+
+  const status = disqualified ? "not_eligible" : missing.length > 0 ? "unknown" : unverified.length > 0 ? "unknown" : "eligible";
+  const decisionLabel = disqualified
+    ? "NOT_ELIGIBLE"
+    : missing.length > 0
+    ? "NEEDS_MORE_INFORMATION"
+    : unverified.length > 0
+    ? "POTENTIALLY_ELIGIBLE"
+    : "ELIGIBLE";
   if (reasons.length === 0) {
-    reasons.push(missing.length > 0 ? `Additional details required: ${missing.join(", ")}` : "All specified criteria satisfied");
+    reasons.push(
+      missing.length > 0
+        ? `Additional details required: ${missing.join(", ")}`
+        : unverified.length > 0
+        ? "Structured rules did not disqualify you; verify remaining official conditions before applying"
+        : "All specified criteria satisfied"
+    );
   }
 
   const reqStatesList = asList(crit.states);
@@ -253,6 +300,7 @@ function evaluateEligibility(s: SchemeRow, p: UserProfile) {
     reasons,
     verified_conditions: verified,
     failed_conditions: failed,
+    unverified_conditions: unverified.slice(0, 8),
     missing_info: missing,
     source: s.official_source || "supabase",
   };
@@ -280,7 +328,7 @@ async function fetchAllSchemesForEligibility(supabase: ReturnType<typeof createC
     return eligibilitySchemesCache.rows;
   }
   const pageSize = 1000;
-  const selectCols = "scheme_id, name, category, official_source, criteria";
+  const selectCols = "scheme_id, name, category, official_source, criteria, eligibility_conditions";
   const { count, error: countErr } = await supabase
     .from("schemes")
     .select("scheme_id", { count: "exact", head: true });
@@ -316,7 +364,7 @@ Deno.serve(async (req: Request) => {
       status: 204,
       headers: {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Request-Id, apikey",
       },
     });
