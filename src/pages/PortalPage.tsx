@@ -110,7 +110,10 @@ export function PortalPage() {
             </a>
           </div>
           <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-xs">
-            <p className="font-semibold text-zinc-800">Legacy MahaDBT 1.0 (Prior-Year Backlog Only)</p>
+            <p className="font-semibold text-zinc-800">Legacy MahaDBT 1.0 (2025–26 Deadline: Dec 31, 2026)</p>
+            <p className="mt-1 text-[11px] text-zinc-600">
+              As of January 1, 2027, the stated 2025–26 submission deadline has passed — verify any official extension directly on the portal.
+            </p>
             <a
               href={portal?.legacy_url || 'https://mahadbt.maharashtra.gov.in/'}
               target="_blank"
@@ -125,7 +128,7 @@ export function PortalPage() {
         <p className="flex items-start gap-2 text-xs text-zinc-600">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
           <span>
-            MahaDBT is a <strong>portal hosting multiple schemes</strong> — select an individual scheme below to check your exact eligibility and verified document checklist. Last verified: <span className="font-mono">{portal?.last_verified || '2026-12-31'}</span>.
+            MahaDBT is a <strong>portal hosting multiple schemes</strong> — select an individual scheme below to check your exact eligibility and verified document checklist. Last verified: <span className="font-mono">{portal?.last_verified || '2027-01-01'}</span>.
           </span>
         </p>
       </Card>
