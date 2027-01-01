@@ -1,0 +1,4 @@
+# Local development and test dependencies for the Python service.
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27
