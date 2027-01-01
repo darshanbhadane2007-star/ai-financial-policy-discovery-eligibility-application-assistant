@@ -1,0 +1,12 @@
+{
+  "_fixture_notice": "TEST FIXTURE ONLY — NOT LIVE GOVERNMENT DATA. Derived from public OpenAPI 3.0 example shape for offline development and unit tests.",
+  "status": "success",
+  "data": [
+    {
+      "cegssc": ["en", "hi"]
+    },
+    {
+      "igndps": ["en", "hi"]
+    }
+  ]
+}
