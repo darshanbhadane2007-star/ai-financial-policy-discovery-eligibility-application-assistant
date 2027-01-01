@@ -258,3 +258,56 @@ def test_extended_eligibility_criteria():
     assert incomplete.decision_label == "NEEDS_MORE_INFORMATION"
     assert "disability_status" in incomplete.missing_info
     assert "rural_or_urban" in incomplete.missing_info
+
+
+def test_unverified_and_empty_criteria_never_claim_eligible():
+    from rules.engine import UserProfile, evaluate_scheme_eligibility
+
+    # Empty criteria must never falsely claim ELIGIBLE
+    empty_res = evaluate_scheme_eligibility(
+        {"id": "empty-crit", "name": "Unparsed Scheme", "criteria": {}},
+        UserProfile(age=22, state="Maharashtra"),
+    )
+    assert empty_res.status == "unknown"
+    assert empty_res.decision_label == "POTENTIALLY_ELIGIBLE"
+    assert len(empty_res.unverified_conditions) >= 1
+
+    # Unsupported structured criterion key must stay POTENTIALLY_ELIGIBLE
+    unsupported_res = evaluate_scheme_eligibility(
+        {
+            "id": "unsup-crit",
+            "name": "Marks Scheme",
+            "criteria": {"states": ["Maharashtra"], "min_marks_pct": 60},
+        },
+        UserProfile(state="Maharashtra"),
+    )
+    assert unsupported_res.status == "unknown"
+    assert unsupported_res.decision_label == "POTENTIALLY_ELIGIBLE"
+    assert any("min_marks_pct" in u for u in unsupported_res.unverified_conditions)
+
+    # Descriptive eligibility_conditions must prevent false ELIGIBLE
+    desc_res = evaluate_scheme_eligibility(
+        {
+            "id": "desc-crit",
+            "name": "Scholarship With Extra Rules",
+            "criteria": {"states": ["Maharashtra"]},
+            "eligibility_conditions": ["Must maintain 75% attendance during the academic year"],
+        },
+        UserProfile(state="Maharashtra"),
+    )
+    assert desc_res.status == "unknown"
+    assert desc_res.decision_label == "POTENTIALLY_ELIGIBLE"
+    assert any("75% attendance" in u for u in desc_res.unverified_conditions)
+
+    # Hard mandatory failure still yields NOT_ELIGIBLE even with descriptive conditions
+    fail_res = evaluate_scheme_eligibility(
+        {
+            "id": "desc-fail",
+            "name": "Maharashtra Only Scheme",
+            "criteria": {"states": ["Maharashtra"]},
+            "eligibility_conditions": ["Must maintain 75% attendance"],
+        },
+        UserProfile(state="Assam"),
+    )
+    assert fail_res.status == "not_eligible"
+    assert fail_res.decision_label == "NOT_ELIGIBLE"
