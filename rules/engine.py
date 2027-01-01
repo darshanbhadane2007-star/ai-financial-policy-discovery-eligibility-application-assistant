@@ -31,14 +31,34 @@ class UserProfile(BaseModel):
     employment_status: Optional[str] = Field(None, max_length=50)
 
 
+SUPPORTED_CRITERIA_KEYS = frozenset({
+    "min_age",
+    "max_age",
+    "max_annual_income",
+    "states",
+    "gender",
+    "category",
+    "occupation",
+    "bpl_required",
+    "disability_required",
+    "min_disability_percentage",
+    "farmer_required",
+    "max_landholding_acres",
+    "widow_required",
+    "minority_required",
+    "rural_or_urban",
+})
+
+
 class SchemeEligibilityResult(BaseModel):
     scheme_id: str
     scheme_name: str
     status: str  # eligible | not_eligible | unknown (backward-compatible)
-    decision_label: str = "NEEDS_MORE_INFORMATION"  # ELIGIBLE | NOT_ELIGIBLE | NEEDS_MORE_INFORMATION
+    decision_label: str = "NEEDS_MORE_INFORMATION"  # ELIGIBLE | POTENTIALLY_ELIGIBLE | NOT_ELIGIBLE | NEEDS_MORE_INFORMATION
     reasons: List[str]
     verified_conditions: List[str] = Field(default_factory=list)
     failed_conditions: List[str] = Field(default_factory=list)
+    unverified_conditions: List[str] = Field(default_factory=list)
     missing_info: List[str]
     source: str
     ml_probability: Optional[float] = None
@@ -196,6 +216,25 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
         else:
             _pass(f"Residence area matches {req_area}")
 
+    unverified: List[str] = []
+    for k, v in crit.items():
+        if k not in SUPPORTED_CRITERIA_KEYS and v not in (None, "", [], {}):
+            unverified.append(f"Unsupported structured criterion '{k}' requires portal verification")
+
+    raw_desc = scheme.get("eligibility_conditions")
+    if isinstance(raw_desc, list):
+        for item in raw_desc:
+            text = str(item or "").strip()
+            if text:
+                unverified.append(text)
+    elif isinstance(raw_desc, str) and raw_desc.strip():
+        unverified.append(raw_desc.strip())
+
+    # Never falsely mark a user ELIGIBLE when no structured conditions exist or descriptive rules remain unverified
+    has_structured_checks = bool(verified or failed or missing_info)
+    if not has_structured_checks and not unverified:
+        unverified.append("No structured eligibility rules extracted yet; verify on the official scheme portal")
+
     if disqualified:
         status_val = "not_eligible"
         label = "NOT_ELIGIBLE"
@@ -204,6 +243,11 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
         label = "NEEDS_MORE_INFORMATION"
         if not reasons:
             reasons.append(f"Additional details required: {', '.join(missing_info)}")
+    elif unverified:
+        status_val = "unknown"
+        label = "POTENTIALLY_ELIGIBLE"
+        if not reasons:
+            reasons.append("Structured rules did not disqualify you; verify remaining official conditions before applying")
     else:
         status_val = "eligible"
         label = "ELIGIBLE"
@@ -218,6 +262,7 @@ def evaluate_scheme_eligibility(scheme: Dict[str, Any], profile: UserProfile) ->
         reasons=reasons,
         verified_conditions=verified,
         failed_conditions=failed,
+        unverified_conditions=unverified[:8],
         missing_info=missing_info,
         source=scheme.get("source_file", "unknown"),
     )
