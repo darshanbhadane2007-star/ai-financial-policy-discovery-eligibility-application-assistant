@@ -1,60 +1,101 @@
-# SchemeGuide Testing Documentation
+# SchemeGuide Testing Guide
 
-This document outlines the testing architecture, automated quality gates, and procedures to run tests locally and in CI/CD.
+This guide describes the test suites that exist in the repository and how to run them locally.
 
----
+## Prerequisites
 
-## 1. Unified Test Runner
+- Node.js 22 and pnpm 10.34.3 for the root frontend.
+- Python 3.12 for the FastAPI service and Python tests.
+- Git LFS installed and the model/index artifacts downloaded before running FastAPI tests.
+- Dependencies installed in the root, Python and `server/` workspaces as described below.
 
-Run all quality checks and test suites across frontend, Express backend, FastAPI AI backend, accessibility, and E2E in one command:
+## 1. Install dependencies
 
-```bash
-pnpm run test:all
-```
+~~~bash
+corepack enable
+pnpm install
 
-The unified suite executes in strict sequence and fails on any non-zero exit code:
-1. **WCAG 2.2 AA Color Contrast Checker** (`node scripts/check-contrast.js`)
-2. **Frontend Type-Check & Production Build** (`pnpm run build`)
-3. **Express Core & Payment Sandbox Matrix** (`cd server && pnpm test`)
-4. **FastAPI AI Discovery & Scheme Engine Tests** (`.venv\Scripts\pytest`)
-5. **Playwright Multi-Viewport E2E & Axe-core A11y Tests** (`playwright test`)
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS / Linux:      source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt -r requirements-dev.txt
 
----
+cd server
+pnpm install
+cd ..
+~~~
 
-## 2. Individual Test Suites
+The Python test suite starts the FastAPI application and its lifespan loader. Use `git lfs pull` after cloning so serialized retrieval artifacts are actual files rather than LFS pointer text.
 
-### A. WCAG 2.2 AA Contrast Checker
-Validates that text tokens meet `>= 4.5:1` and interactive border/component tokens meet `>= 3.0:1`:
-```bash
-pnpm run test:contrast
-```
+## 2. Run the suites individually
 
-### B. Express & Payment Gateway Sandbox Suite
-Tests server-side quote generation, integer paise arithmetic, approval guards, order creation, HMAC signature verification, and webhook deduplication:
-```bash
-pnpm run test:server
-```
+### Root frontend build
 
-### C. FastAPI Python AI Discovery Engine
-Tests vector search rankings, query expansion, length validation, and rule evaluation:
-```bash
-pnpm run test:fastapi
-```
+~~~bash
+pnpm build
+~~~
 
-### D. Playwright E2E & Accessibility Suite
-Tests full app navigation, multi-viewport rendering (360px mobile, 768px tablet, 1280px desktop), form labels, and Axe-core accessibility rules:
-```bash
-pnpm run test:e2e
-```
+### WCAG contrast audit
 
----
+~~~bash
+pnpm test:contrast
+~~~
 
-## 3. Screenshots Artifacts
+### Python FastAPI, retrieval, eligibility, locations and API Setu connector tests
 
-During E2E test runs, screenshots are automatically saved to `reports/screenshots/`:
-- `dashboard-360px-mobile.png` (Mobile viewport validation without horizontal scroll)
-- `dashboard-768px-tablet.png` (Tablet viewport layout)
-- `dashboard-1280px-desktop.png` (Full desktop view)
-- `search-results-1280px.png` (Interactive search and evaluation flow)
-- `payment-history-1280px.png` (Service quotes and payment records table)
+~~~bash
+python -m pytest -q
+~~~
 
+### Express and Razorpay service tests
+
+~~~bash
+cd server
+pnpm test
+~~~
+
+### Playwright end-to-end tests
+
+~~~bash
+pnpm test:e2e
+~~~
+
+Install the Playwright browser binaries for the configured project before the first run:
+
+~~~bash
+pnpm exec playwright install chromium
+~~~
+
+The E2E suite is configured in `playwright.config.ts` and uses `e2e/`.
+
+## 3. Unified local command
+
+After installing all dependencies and activating the Python virtual environment, run:
+
+~~~bash
+pnpm test:all
+~~~
+
+The root script runs the contrast audit, root production build, Express tests, Python tests and Playwright suite in sequence. It stops on the first failing command.
+
+## 4. Continuous integration
+
+The repository CI workflow is defined in `.github/workflows/ci.yml`. It runs the root frontend build and contrast audit, the Python test suite, and the Express test suite on pushes and pull requests targeting `main`.
+
+The workflow uses Git LFS checkout because the Python application loads versioned retrieval artifacts during test startup.
+
+## 5. Current test coverage map
+
+| Suite | Main areas |
+| --- | --- |
+| `tests/test_api.py` | FastAPI health, search and eligibility safeguards |
+| `tests/test_locations.py` | LGD State, district, sub-district and location behaviour |
+| `tests/test_apisetu_myscheme.py` | Connector configuration, authentication, retries, rate limits, provenance, sync and secret redaction |
+| `server/src/payments/__tests__/` | Quote, order, payment verification, webhook, refund and access-control scenarios |
+| `e2e/` | Browser navigation and responsive application flows |
+| `scripts/check-contrast.js` | Colour contrast checks for design tokens |
+
+## 6. Screenshots and generated output
+
+The repository documents E2E screenshot paths under `reports/screenshots/`. Treat checked-in screenshot files as fixtures or prior report artefacts, not proof that a new E2E run passed. Use the current test output and CI run as the evidence for the code under test.
