@@ -1,77 +1,81 @@
 #!/usr/bin/env python3
-"""Official API Setu connector for myScheme Eligibility Questionnaire API v1.
+"""CLI wrapper for the server-side API Setu / myScheme connector.
 
-Spec discovered via REA from:
-  https://cf-media.api-setu.in/specfiles/1706681664_myscheme-QuestionnaireEligibility-v1.yaml
-Evidence IDs:
-  ev_ba8d381eac4f686898e17ccccfcb21efbf5213c58aa22b676b5e4b5d60a53452
-  ev_9235aa5d2336a156f3677c30f5b1083d051384f90cd708c71e6ff76ef36cb52b
+Usage:
+  python scripts/apisetu_myscheme_connector.py --status
+  python scripts/apisetu_myscheme_connector.py --fixture
+  MYSCHEME_API_ENABLED=true MYSCHEME_CLIENT_ID=... MYSCHEME_API_KEY=... \
+    python scripts/apisetu_myscheme_connector.py --slugs igndps cegssc
 
-Requires partner registration at https://consume.apisetu.gov.in/consumer/myscheme:
-  $env:APISETU_CLIENT_ID = "<your-client-id>"
-  $env:APISETU_API_KEY   = "<your-api-key>"
-  python scripts/apisetu_myscheme_connector.py --slugs igndps cegssc
+Note: Live synchronization stays disabled unless MYSCHEME_API_ENABLED=true and
+approved API Setu credentials are supplied via server-side environment variables.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
-BASE_URL = "https://apisetu.gov.in/dic/myscheme"
-ENDPOINT = "/srv/v1/rules/eligibility/form/schemes/list"
-OUT_PATH = Path(__file__).resolve().parent.parent / "data" / "raw" / "myscheme" / "apisetu_questionnaire_list.json"
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from integrations.apisetu_myscheme import (  # noqa: E402
+    ApiSetuConfig,
+    ApiSetuError,
+    ApiSetuMySchemeClient,
+    load_test_fixture,
+    sync_scheme_availability,
+)
+
+DEFAULT_FIXTURE = ROOT / "tests" / "fixtures" / "apisetu_myscheme_sample.json"
+DEFAULT_STATE = ROOT / "data" / "raw" / "myscheme" / "apisetu_sync_state.json"
 
 
-def fetch_questionnaire_availability(client_id: str, api_key: str, slugs: list[str] | None = None) -> dict:
-    url = f"{BASE_URL}{ENDPOINT}"
-    if slugs:
-        flt = json.dumps({"slug": {"$in": slugs}}, separators=(",", ":"))
-        url = f"{url}?filters={urllib.parse.quote(flt, safe='')}"
-
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "X-APISETU-CLIENTID": client_id,
-            "X-APISETU-APIKEY": api_key,
-        },
-    )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def _load_state(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fetch myScheme questionnaire availability from API Setu.")
+    parser = argparse.ArgumentParser(description="API Setu / myScheme Eligibility Questionnaire v1 connector.")
     parser.add_argument("--slugs", nargs="*", default=None, help="Optional scheme slugs to filter.")
+    parser.add_argument("--status", action="store_true", help="Check connector config and subscription readiness.")
+    parser.add_argument("--fixture", action="store_true", help="Read clearly labeled local test fixture (no live call).")
+    parser.add_argument("--state-file", type=Path, default=DEFAULT_STATE, help="Incremental sync state JSON path.")
     args = parser.parse_args()
 
-    client_id = os.environ.get("APISETU_CLIENT_ID", "").strip()
-    api_key = os.environ.get("APISETU_API_KEY", "").strip()
-    if not client_id or not api_key:
-        print(
-            "API Setu credentials not configured.\n"
-            "Register at https://consume.apisetu.gov.in/consumer/myscheme and set:\n"
-            "  APISETU_CLIENT_ID\n"
-            "  APISETU_API_KEY\n"
-            f"Endpoint: GET {BASE_URL}{ENDPOINT}"
-        )
-        sys.exit(0)
+    if args.fixture:
+        records = load_test_fixture(DEFAULT_FIXTURE)
+        print("WARNING: TEST FIXTURE ONLY — NOT LIVE GOVERNMENT DATA")
+        print(json.dumps({"is_test_fixture": True, "count": len(records), "records": records}, indent=2))
+        return
 
     try:
-        payload = fetch_questionnaire_availability(client_id, api_key, args.slugs)
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")[:300]
-        sys.exit(f"API Setu returned HTTP {exc.code}: {body}")
+        config = ApiSetuConfig.from_env()
+        client = ApiSetuMySchemeClient(config)
+    except ApiSetuError as exc:
+        print(json.dumps(exc.to_dict(), indent=2))
+        sys.exit(1)
 
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Saved API Setu response -> {OUT_PATH}")
+    if args.status:
+        status = client.check_subscription_status()
+        print(json.dumps(status, indent=2))
+        sys.exit(0 if status["ready"] or status["status"] == "disabled" else 2)
+
+    prev = _load_state(args.state_file)
+    result = sync_scheme_availability(client, previous_state=prev, slugs=args.slugs)
+    print(json.dumps(result.to_summary(), indent=2))
+
+    if result.status == "synced":
+        args.state_file.parent.mkdir(parents=True, exist_ok=True)
+        args.state_file.write_text(json.dumps(result.next_state, indent=2, ensure_ascii=False), encoding="utf-8")
+        return
+    if result.status == "disabled":
+        sys.exit(0)
+    sys.exit(2)
 
 
 if __name__ == "__main__":
