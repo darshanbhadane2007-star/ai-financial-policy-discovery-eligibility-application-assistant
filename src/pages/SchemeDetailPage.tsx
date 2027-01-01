@@ -88,7 +88,12 @@ export function SchemeDetailPage() {
 
   const evalResult = useMemo(
     () =>
-      evaluateSchemeAgainstProfile(scheme?.criteria, profile, location?.state_name),
+      evaluateSchemeAgainstProfile(
+        scheme?.criteria,
+        profile,
+        location?.state_name,
+        scheme?.eligibility_conditions
+      ),
     [scheme, profile, location]
   );
 
@@ -252,6 +257,19 @@ export function SchemeDetailPage() {
             </li>
           ))}
         </ul>
+
+        {evalResult.unverifiedConditions.length > 0 && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 text-xs text-amber-950">
+            <p className="font-semibold">
+              Conditions Requiring Official Portal Verification ({evalResult.unverifiedConditions.length})
+            </p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-amber-900">
+              {evalResult.unverifiedConditions.map((cond, idx) => (
+                <li key={idx}>{cond}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Card>
 
       {/* Section C: Intelligent Document Requirement Engine */}
@@ -399,6 +417,14 @@ export function SchemeDetailPage() {
       {/* Section D: Step-by-Step Application Guidance */}
       <Card className="space-y-4 p-6">
         <h2 className="text-base font-semibold text-zinc-950">Step-by-Step Application Guidance</h2>
+        {scheme.application_steps_text &&
+          scheme.application_steps_text.trim() !== '' &&
+          scheme.application_steps_text.toLowerCase() !== 'not stated in source' && (
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-4 text-xs leading-relaxed text-zinc-800 whitespace-pre-line">
+              <p className="mb-1 font-semibold text-zinc-950">Source Application Process</p>
+              {scheme.application_steps_text}
+            </div>
+          )}
         <ol className="list-decimal space-y-2 pl-5 text-sm text-zinc-700">
           <li>Complete official portal registration{portalLink?.portal ? ` on ${portalLink.portal.name}` : ''}.</li>
           <li>Complete your personal, academic, and bank-seeding profile on the official portal.</li>
