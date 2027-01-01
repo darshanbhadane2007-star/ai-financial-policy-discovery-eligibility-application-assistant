@@ -607,8 +607,38 @@ export async function fetchSchemeDocuments(schemeId: string): Promise<SchemeDocu
     )
     .eq('scheme_id', schemeId)
     .order('sort_order', { ascending: true });
-  if (error || !Array.isArray(data)) return [];
-  return data as unknown as SchemeDocumentItem[];
+  if (!error && Array.isArray(data) && data.length > 0) {
+    return data as unknown as SchemeDocumentItem[];
+  }
+
+  // Fallback to real official required_documents rows when curated metadata isn't authored yet.
+  const { data: rawDocs, error: rawErr } = await supabase
+    .from('required_documents')
+    .select('id, scheme_id, name, mandatory, source_rule')
+    .eq('scheme_id', schemeId)
+    .order('id', { ascending: true });
+  if (rawErr || !Array.isArray(rawDocs) || rawDocs.length === 0) return [];
+
+  return rawDocs.map((r: Record<string, unknown>, idx: number) => ({
+    id: String(r.id),
+    scheme_id: String(r.scheme_id),
+    doc_name: String(r.name),
+    is_mandatory: Boolean(r.mandatory),
+    condition_note: null,
+    why_required: r.source_rule
+      ? String(r.source_rule)
+      : 'Listed in official scheme source — confirm exact requirement on the government portal.',
+    who_provides: 'Verify on official portal',
+    issuing_authority: 'Official issuing authority',
+    how_to_obtain: 'Check official scheme guidelines / portal manual.',
+    accepted_format: 'Verify on portal',
+    max_size_label: 'Verify on portal',
+    validity_note: null,
+    academic_year: 'Verify on portal',
+    source_id: null,
+    sort_order: idx + 1,
+    document_sources: null,
+  }));
 }
 
 export async function fetchSchemePortalLink(schemeId: string): Promise<{
@@ -695,13 +725,32 @@ export type EligibilityBadgeStatus =
   | 'MORE INFORMATION REQUIRED'
   | 'NOT ELIGIBLE';
 
+const SUPPORTED_CRITERIA_KEYS = new Set([
+  'min_age',
+  'max_age',
+  'max_annual_income',
+  'states',
+  'gender',
+  'category',
+  'occupation',
+  'bpl_required',
+  'farmer_required',
+  'disability_required',
+]);
+
 export function evaluateSchemeAgainstProfile(
   criteria: Record<string, unknown> | null | undefined,
   profile: CitizenProfileRecord | null,
-  locationStateName?: string | null
-): { label: EligibilityBadgeStatus; checks: SingleCriterionResult[] } {
+  locationStateName?: string | null,
+  eligibilityConditions?: string[] | null
+): {
+  label: EligibilityBadgeStatus;
+  checks: SingleCriterionResult[];
+  unverifiedConditions: string[];
+} {
   const crit = criteria ?? {};
   const checks: SingleCriterionResult[] = [];
+  const unverifiedConditions: string[] = [];
   let failed = false;
   let missingCount = 0;
 
@@ -820,13 +869,35 @@ export function evaluateSchemeAgainstProfile(
     }
   }
 
+  for (const [key, val] of Object.entries(crit)) {
+    if (
+      !SUPPORTED_CRITERIA_KEYS.has(key) &&
+      val !== null &&
+      val !== undefined &&
+      val !== '' &&
+      !(Array.isArray(val) && val.length === 0)
+    ) {
+      unverifiedConditions.push(`Criterion "${key}" requires manual verification on the official portal.`);
+    }
+  }
+  if (Array.isArray(eligibilityConditions)) {
+    for (const raw of eligibilityConditions) {
+      const text = String(raw ?? '').trim();
+      if (text) unverifiedConditions.push(text);
+    }
+  }
+  const hasStructuredCheck = checks.some((c) => c.key !== 'scope');
+  if (!hasStructuredCheck && unverifiedConditions.length === 0) {
+    unverifiedConditions.push('No structured eligibility rules extracted yet; verify directly on the official portal.');
+  }
+
   const label: EligibilityBadgeStatus = failed
     ? 'NOT ELIGIBLE'
     : missingCount > 0
     ? 'MORE INFORMATION REQUIRED'
-    : checks.length <= 1
+    : unverifiedConditions.length > 0 || !hasStructuredCheck
     ? 'POTENTIALLY ELIGIBLE'
     : 'ELIGIBLE';
 
-  return { label, checks };
+  return { label, checks, unverifiedConditions: unverifiedConditions.slice(0, 8) };
 }
