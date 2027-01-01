@@ -1,165 +1,118 @@
-# SchemeGuide: AI Financial Policy Discovery & Eligibility Assistant
+# SchemeGuide — AI Financial Policy Discovery, Eligibility & Application Assistant
 
-An AI-powered civic-tech assistant that helps Indian citizens discover government welfare schemes, check eligibility criteria, and get application guidance.
+SchemeGuide is a CivicTech web platform helping Indian citizens across all **36 States and Union Territories** discover Central and State government welfare schemes, inspect deterministic eligibility checks, verify required documents, and navigate official government portals.
 
-> **Disclaimer**: All scheme recommendations and checks are indicative only. Please verify rules, eligibility, and official forms at [myscheme.gov.in](https://www.myscheme.gov.in/).
+> **Disclaimer:** SchemeGuide is an independent discovery and assistance platform — **not a government authority**. All eligibility checks are indicative; official rules, deadlines, and final approvals are determined solely by the respective government department via official portals such as [myscheme.gov.in](https://www.myscheme.gov.in/).
+
+---
+
+## Live Deployments
+
+- **Frontend (Vercel):** https://schemeguide-in.vercel.app
+- **Frontend (Cloudflare Pages):** https://schemeguide.pages.dev
+- **Authoritative Backend (Supabase Edge Function):** `https://lljfbdodedqjpnyqdxic.supabase.co/functions/v1/schemeguide-api`
+- **Local ML / Rules Backend:** FastAPI (`main.py`, `retrieval.py`, `rules/engine.py`)
 
 ---
 
 ## Architecture Overview
 
-- **Frontend**: React 19 + Vite 8 + Tailwind CSS v4, hosted on [Vercel](https://vercel.com). Includes automatic cold-start wake-up notification and retry logic for Render free tier instances.
-- **Backend**: FastAPI web service using an ultra-light TF-IDF search matrix (`scikit-learn` + `scipy`), fitting comfortably inside [Render](https://render.com)'s free tier (512 MB RAM ceiling, running under 220 MB RAM).
-- **Rules Engine**: Deterministic eligibility evaluation (`rules/engine.py` & `rules/schemes.json`) grounded in official government scheme documentation.
+- **Frontend:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 with route-level code splitting and static all-India LGD location shards (`public/lgd/`).
+- **Production Backend & Database:** Supabase PostgreSQL (`public.schemes`, `public.required_documents`, `public.scheme_documents`, `public.government_portals`, `public.scheme_updates`, `public.states`/`districts`/`subdistricts`/`villages`, `user_locations`, RLS-protected user tables) + Deno Edge Function (`supabase/functions/schemeguide-api/`) running PostgreSQL full-text search (`search_schemes_fts` RPC) and deterministic eligibility evaluation.
+- **Local Retrieval & Rules Engine:** Python FastAPI + BM25 (`bm25.joblib`, 1.71 MB) / TF-IDF (`tfidf.joblib`, 5.09 MB) / Hybrid RRF + deterministic `rules/engine.py`. Legacy synthetic classifier (`clf.joblib`) is **disabled** in production.
+- **Payments:** Razorpay Standard Checkout (service fee for application assistance only — not a government fee, subscription, or P2P transfer) implemented in `supabase/functions/schemeguide-api/payments.ts` and `server/`.
+- **API Setu / myScheme Connector (Disabled Pending Approval):** Server-side Python module `integrations/apisetu_myscheme.py` + CLI wrapper `scripts/apisetu_myscheme_connector.py` prepared against the official public OpenAPI 3.0 spec.
 
 ---
 
-## Local Setup
+## Integration & Readiness Status Matrix
 
-### 1. Backend Setup
-```bash
-# Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+| Capability | Status | Details |
+| --- | --- | --- |
+| React 19 frontend on Vercel & Cloudflare Pages | **Implemented** | Security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`) verified live on both hosts |
+| All-India LGD location hierarchy (`public/lgd/`) | **Implemented** | 36 States/UTs, 790 districts, 7,112 sub-districts, 677,843 villages across 787 static JSON shards; numeric LGD codes hidden in UI |
+| Deterministic eligibility engine (honest `POTENTIALLY_ELIGIBLE`) | **Implemented** | Parity across `rules/engine.py`, `schemeguide-api` v7, and `src/lib/locationApi.ts`; never claims `ELIGIBLE` when criteria are empty, unsupported, or descriptive |
+| Real-time scheme change log (`public.scheme_updates`) | **Implemented** | Trigger `trg_schemes_log_change` logs `added`/`updated` rows into Supabase Realtime publication |
+| API Setu / myScheme connector, auth adapter, rate limiter, retries, incremental sync, versioning & tests | **Implemented** | Server-side only (`integrations/apisetu_myscheme.py`); ships disabled (`MYSCHEME_API_ENABLED=false`) |
+| Full Supabase text & `required_documents` backfill | **Operational after credentials** | `scripts/seed_supabase_schemes.py` requires your real `SUPABASE_SERVICE_ROLE_KEY`; live DB currently has 4,699 scheme rows, 4 with descriptive `eligibility_conditions`/`application_steps_text`, 0 `required_documents`, 22 curated `scheme_documents` |
+| Razorpay Standard Checkout live transactions & webhooks | **Operational after credentials** | Code & tests verified; live checkout requires `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in Edge Function secrets |
+| Google OAuth sign-in on deployed origins | **Operational after credentials** | Deployed origins must be added to Google Cloud Console OAuth settings |
+| API Setu live myScheme metadata sync | **Pending external approval** | Requires **Offline Consumer** registration & publisher approval at `https://consume.apisetu.gov.in/consumer/myscheme`; see [`docs/api-setu-application-dossier.md`](docs/api-setu-application-dossier.md) |
+| Scheduled automated ingestion cron (GitHub Actions / Edge Cron) | **Planned** | Will be enabled only after API Setu credentials, rate limits, and caching terms are confirmed |
+| Expanded official scheme-detail endpoints (v3/v4) | **Planned** | Subject to API Setu publisher availability and approval |
+| Real citizen click/relevance evaluation for IR ranking | **Planned** | Current 20-query BM25 benchmark uses keyword-derived labels, not real user logs |
 
-# Install runtime dependencies
-pip install -r requirements.txt
+---
 
-# (Optional) Rebuild TF-IDF matrix if schemes.pkl changes
-python build_tfidf.py
+## API Setu / myScheme Source Integration
 
-# Run test suite
-pytest -v
+- **Consumer Category:** **Offline Consumer** (server-to-server Service API for non-PII scheme metadata; no end-user DigiLocker/MeriPehchaan session required).
+- **Verified Target Endpoint (OpenAPI 3.0):**
+  - Spec: `https://cf-media.api-setu.in/specfiles/1706681664_myscheme-QuestionnaireEligibility-v1.yaml`
+  - Request: `GET https://apisetu.gov.in/dic/myscheme/srv/v1/rules/eligibility/form/schemes/list`
+  - Optional Query: `filters` (URI-encoded JSON, e.g. `{"slug":{"$in":["igndps"]}}`)
+  - Auth Headers: `X-APISETU-CLIENTID`, `X-APISETU-APIKEY`
+- **Connector Architecture (`integrations/apisetu_myscheme.py`):**
+  - **Config validation:** HTTPS enforced, default `enabled=False`, rejects invalid timeouts/retries/page sizes/rates.
+  - **Auth adapter:** Supports primary + rotation key (`MYSCHEME_API_KEY_NEXT`); redacts `X-APISETU-*` headers in logs.
+  - **Rate limiting & retries:** Monotonic spacing limiter (`MYSCHEME_RATE_LIMIT_RPS`), exponential backoff on `429`/`5xx`/timeouts honoring `Retry-After`; never retries `400`/`401`/`403`.
+  - **Validation & pagination:** Chunks slug lists by `MYSCHEME_PAGE_SIZE`; validates both list-of-objects and dict response shapes; deduplicates repeated slugs.
+  - **Scheme versioning & provenance:** Deterministic SHA-256 `content_hash` per normalized record, integer `version` increments on real change, `previous_hash`, `source`, `api_version`, `endpoint`, `fetched_at`, and `is_test_fixture` flag.
+  - **Retrieval-index hook:** Calls optional `on_index_update(changed_records)` only when records are actually added or updated.
+  - **Graceful fallback:** On disabled state, auth error, `403` pending subscription, or upstream failure, preserves previous state and returns `used_fallback: true`.
+- **Source Registry & Verification Workflow:**
+  - Verified live scheme rows live in `public.schemes` with `official_source`, `application_url`, and `last_verified`; curated portals in `public.government_portals` (e.g., `mahadbt-2`, last verified `2027-01-01`).
+  - Changes written to `public.schemes` automatically append audit entries to `public.scheme_updates`.
+  - Application dossier & pending publisher questions: [`docs/api-setu-application-dossier.md`](docs/api-setu-application-dossier.md).
+  - Test fixture (`tests/fixtures/apisetu_myscheme_sample.json`) is **explicitly labeled test data** and never imported into production paths.
 
-# Start FastAPI server
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```powershell
+# Check config / subscription readiness (safe when disabled)
+.venv\Scripts\python scripts\apisetu_myscheme_connector.py --status
+
+# Inspect offline labeled test fixture (no network call)
+.venv\Scripts\python scripts\apisetu_myscheme_connector.py --fixture
 ```
 
-### 2. Frontend Setup
-```bash
-# Install frontend dependencies
-pnpm install
+---
 
-# Start Vite dev server
-pnpm dev
+## Data Coverage
 
-# Build for production
+- **Schemes Catalog:** `smartduketech/indian-government-schemes-2025` (**CC-BY-4.0**, 4,693 rows) merged into `rules/schemes.json` (**4,695 unique schemes**, **4,695 guides**); **4,699** rows indexed in live Supabase `public.schemes`.
+- **Geospatial Directory:** LGD snapshot (`2026-12-08`) + Maharashtra Common Village Master — **36** States/UTs, **790** districts, **7,112** sub-districts, **677,843** villages (`public/lgd/manifest.json`).
+- **ML / IR Benchmarks:** See [`docs/ML_AND_DATASETS.md`](docs/ML_AND_DATASETS.md). BM25 (`1.71 MB`, `5.39 ms` avg latency) is default in local FastAPI; PostgreSQL `ts_rank_cd` FTS serves production Supabase search.
+
+---
+
+## Local Setup & Testing
+
+```powershell
+# Python backend & tests
+.venv\Scripts\python -m pytest -q
+
+# Frontend type-check, build, and WCAG contrast audit
+npx tsc --noEmit
 pnpm build
+node scripts/check-contrast.js
+
+# Express payment service tests
+cd server
+pnpm test
 ```
 
 ---
 
-## API Endpoints & Sample Requests
+## Security & Environment Variables
 
-### 1. Health Check
-`GET /health`
-```json
-{
-  "status": "ok",
-  "model_loaded": true,
-  "index_size": 10520
-}
-```
-
-### 2. Semantic Scheme Search
-`POST /api/v1/search`
-
-**Request:**
-```bash
-curl -X POST http://localhost:8000/api/v1/search \
-  -H "Content-Type: application/json" \
-  -d '{"profile": "farmer, 45, Maharashtra, low income"}'
-```
-
-**Response:**
-```json
-{
-  "query": "farmer, 45, Maharashtra, low income",
-  "matches": [
-    {
-      "rank": 1,
-      "score": 0.2272,
-      "source": "aos.pdf",
-      "preview": "month to a family.Benefits1) The Assam govt. run this Scheme for those women who belong to the low-income groups of society to support them financially..."
-    },
-    {
-      "rank": 2,
-      "score": 0.2163,
-      "source": "aaas-assam.pdf",
-      "preview": "The scheme 'Atal Amrit Abhiyan Scheme' is a flagship scheme of the Government of Assam to provide cashless treatment and coverage of critical care..."
-    }
-  ]
-}
-```
-
-### 3. Citizen Profile Eligibility
-`POST /api/v1/eligibility`
-
-**Request:**
-```bash
-curl -X POST http://localhost:8000/api/v1/eligibility \
-  -H "Content-Type: application/json" \
-  -d '{
-    "age": 45,
-    "annual_income": 120000,
-    "state": "Maharashtra",
-    "gender": "Male",
-    "category": "General",
-    "occupation": "farmer"
-  }'
-```
+- Never commit `.env`, API keys, service-role keys, or private credentials. Copy placeholders from [`.env.example`](.env.example).
+- API Setu credentials (`MYSCHEME_API_ENABLED`, `MYSCHEME_CLIENT_ID`, `MYSCHEME_API_KEY`, `MYSCHEME_API_KEY_NEXT`) are **server-side only** — never prefix them with `VITE_`.
+- Rotate any previously exposed payment secrets before live production checkout, and enable **Leaked Password Protection** in Supabase Auth settings.
+- Full security assessment snapshots: [`brain/security/`](brain/security/).
 
 ---
 
-## Environment Variables
+## Contribution Guidelines
 
-| Variable | Target | Description | Example / Default |
-|---|---|---|---|
-| `ALLOWED_ORIGINS` | Backend | Comma-separated CORS allowed domains (no `*`) | `http://localhost:5173,https://your-app.vercel.app` |
-| `PORT` | Backend | Port assigned by Render or local runner | `8000` (defaults to `$PORT` in production) |
-| `PYTHON_VERSION` | Backend | Python runtime version pinned on Render | `3.12.0` |
-| `VITE_API_URL` | Frontend | Base URL of deployed FastAPI backend | `https://schemeguide-api.onrender.com` |
-
----
-
-## Deployment Steps
-
-### Backend (Render Web Service)
-1. Push repository to GitHub.
-2. Sign in to [Render Dashboard](https://dashboard.render.com).
-3. Click **New +** -> **Web Service** -> select your GitHub repository.
-4. Settings:
-   - **Name**: `schemeguide-api`
-   - **Region**: `Singapore` (or closest region)
-   - **Branch**: `main`
-   - **Root Directory**: *(leave blank)*
-   - **Runtime**: `Python 3`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1`
-   - **Instance Type**: `Free` (512 MB RAM)
-   - **Health Check Path**: `/health`
-5. In **Environment Variables**, set:
-   - `ALLOWED_ORIGINS` = `http://localhost:5173`
-   - `PYTHON_VERSION` = `3.12.0`
-6. Click **Deploy Web Service** and copy your live URL.
-
-### Frontend (Vercel)
-1. Sign in to [Vercel Dashboard](https://vercel.com).
-2. Click **Add New...** -> **Project** -> import the GitHub repository.
-3. Configure Project:
-   - **Framework Preset**: `Vite`
-   - **Root Directory**: `./`
-   - **Build Command**: `pnpm build`
-   - **Output Directory**: `dist`
-4. Under **Environment Variables**, add:
-   - `VITE_API_URL`: Your Render backend URL (e.g. `https://schemeguide-api.onrender.com` without trailing slash).
-5. Click **Deploy**.
-6. Once deployed, add your Vercel URL to Render's `ALLOWED_ORIGINS`.
-
----
-
-## Known Limits & Operational Notes
-
-1. **Free Tier Cold Start**: Render spins down inactive free tier instances after 15 minutes. The first request will take ~50 seconds to wake up. The frontend UI contains automatic retry logic and displays a waking status message.
-2. **Memory Footprint**: The TF-IDF sparse matrix and FastAPI service consume ~214 MB WorkingSet RAM, well below Render's 512 MB limit.
-3. **Indicative Grounding**: Criteria not explicitly mentioned in the source documents evaluate to `unknown` rather than guessing.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`, `docs(scope): ...`).
+- Keep commits genuinely scoped and independently reviewable; never force-push, backdate commits, or commit secrets/build caches.
+- Run `git diff --check`, relevant `pytest` / `vitest` suites, and `npx tsc --noEmit` before pushing to `main`.
