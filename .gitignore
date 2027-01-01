@@ -63,3 +63,4 @@ server/.agents/
 .env*
 
 .cloudflare/
+test-results/
