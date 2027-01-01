@@ -5,14 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:all": "concurrently -n \"VITE,FASTAPI,EXPRESS\" -c \"cyan,magenta,green\" \"vite --port 5173 --host 0.0.0.0\" \".venv\\Scripts\\python -m uvicorn main:app --host 0.0.0.0 --port 8000\" \"cd server && npx tsx src/index.ts\"",
+    "dev:all": "concurrently -n \"VITE,FASTAPI,EXPRESS\" -c \"cyan,magenta,green\" \"vite --port 5173 --host 0.0.0.0\" \"python -m uvicorn main:app --host 0.0.0.0 --port 8000\" \"cd server && npx tsx src/index.ts\"",
     "build": "vite build",
     "preview": "vite preview",
     "test:contrast": "node scripts/check-contrast.js",
     "test:e2e": "playwright test",
     "test:server": "cd server && pnpm test",
-    "test:fastapi": ".venv\\Scripts\\pytest",
-    "test:all": "node scripts/check-contrast.js && pnpm run build && cd server && pnpm test && cd .. && .venv\\Scripts\\pytest && playwright test",
+    "test:fastapi": "python -m pytest",
+    "test:all": "node scripts/check-contrast.js && pnpm run build && cd server && pnpm test && cd .. && python -m pytest && playwright test",
     "format": "oxfmt"
   },
   "dependencies": {
