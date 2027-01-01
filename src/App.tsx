@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { RouterProvider, Routes, useLocation, useNavigate } from './lib/router';
 import { LanguageProvider } from './lib/i18n';
 import { ThemeProvider } from './lib/theme';
@@ -197,6 +198,7 @@ export default function App() {
               </CaseProvider>
             </AuthProvider>
           </ToastProvider>
+          <Analytics />
         </RouterProvider>
       </LanguageProvider>
     </ThemeProvider>
