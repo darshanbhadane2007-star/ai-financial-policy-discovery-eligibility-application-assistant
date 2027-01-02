@@ -58,10 +58,13 @@ class PayErr extends Error {
 const formatPaise = (p: number) => `₹${(p / 100).toFixed(2)}`;
 
 function resolvePkg(serviceId?: string): ServicePackage {
-  if (serviceId && Object.prototype.hasOwnProperty.call(SERVICE_CATALOGUE, serviceId)) {
+  if (serviceId === undefined || serviceId === "") {
+    return SERVICE_CATALOGUE[DEFAULT_SERVICE_ID];
+  }
+  if (Object.prototype.hasOwnProperty.call(SERVICE_CATALOGUE, serviceId)) {
     return SERVICE_CATALOGUE[serviceId];
   }
-  return SERVICE_CATALOGUE[DEFAULT_SERVICE_ID];
+  throw new PayErr(`Unknown serviceId: ${serviceId}`, 400, "INVALID_SERVICE_ID");
 }
 
 function calcTotals(pkg: ServicePackage) {
@@ -122,6 +125,7 @@ async function rzpFetch(path: string, env: ReturnType<typeof getEnv>, init?: Req
   const auth = btoa(`${env.keyId}:${env.keySecret}`);
   const res = await fetch(`${RZP_API_BASE}${path}`, {
     ...init,
+    signal: init?.signal ?? AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Basic ${auth}`,
       "Content-Type": "application/json",
@@ -307,7 +311,14 @@ export async function handlePaymentRoute(
       const sig = req.headers.get("x-razorpay-signature") ?? "";
       if (!sig) throw new PayErr("Missing X-Razorpay-Signature header", 400, "MISSING_WEBHOOK_SIGNATURE");
 
+      const contentLen = Number(req.headers.get("content-length") ?? "0");
+      if (Number.isFinite(contentLen) && contentLen > 1_048_576) {
+        throw new PayErr("Webhook payload exceeds 1 MiB limit", 413, "PAYLOAD_TOO_LARGE");
+      }
       const rawBytes = new Uint8Array(await req.arrayBuffer());
+      if (rawBytes.byteLength > 1_048_576) {
+        throw new PayErr("Webhook payload exceeds 1 MiB limit", 413, "PAYLOAD_TOO_LARGE");
+      }
       const expected = await hmacSha256Hex(env.webhookSecret, rawBytes);
       if (!timingSafeEqualStr(expected, sig)) {
         throw new PayErr("Invalid Razorpay webhook signature", 400, "INVALID_WEBHOOK_SIGNATURE");
@@ -383,7 +394,10 @@ export async function handlePaymentRoute(
           updated_at: now,
         }).eq("id", payRow.id);
       } else if (payRow && refEnt && eventType === "refund.processed") {
-        const rAmount = Number(refEnt.amount || 0);
+        const rAmount = Number(refEnt.amount ?? 0);
+        if (!Number.isFinite(rAmount) || !Number.isInteger(rAmount) || rAmount <= 0) {
+          throw new PayErr("Invalid webhook refund amount", 400, "INVALID_WEBHOOK_REFUND_AMOUNT");
+        }
         await db.from("payment_refunds").upsert({
           id: `ref_${crypto.randomUUID()}`,
           payment_id: payRow.id,
@@ -471,7 +485,15 @@ export async function handlePaymentRoute(
 
     const getQuoteMatch = norm.match(/^\/applications\/([^/]+)\/quote$/);
     if (req.method === "GET" && getQuoteMatch) {
-      const appId = decodeURIComponent(getQuoteMatch[1]);
+      let appId = "";
+      try {
+        appId = decodeURIComponent(getQuoteMatch[1]).trim();
+      } catch {
+        throw new PayErr("Invalid application ID encoding", 400, "INVALID_APPLICATION_ID");
+      }
+      if (!/^[a-zA-Z0-9_-]{4,128}$/.test(appId)) {
+        throw new PayErr("Invalid application ID format", 400, "INVALID_APPLICATION_ID");
+      }
       const { data } = await db.from("service_quotes").select("*").eq("application_id", appId).eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (!data) throw new PayErr("Service quote not found or access denied", 404, "QUOTE_NOT_FOUND");
       return json(mapQuote(data), 200, reqId);
@@ -479,7 +501,15 @@ export async function handlePaymentRoute(
 
     const approveMatch = norm.match(/^\/quotes\/([^/]+)\/approve$/);
     if (req.method === "POST" && approveMatch) {
-      const quoteId = decodeURIComponent(approveMatch[1]);
+      let quoteId = "";
+      try {
+        quoteId = decodeURIComponent(approveMatch[1]).trim();
+      } catch {
+        throw new PayErr("Invalid quote ID encoding", 400, "INVALID_QUOTE_ID");
+      }
+      if (!/^[a-zA-Z0-9_-]{4,128}$/.test(quoteId)) {
+        throw new PayErr("Invalid quote ID format", 400, "INVALID_QUOTE_ID");
+      }
       const { data: q } = await db.from("service_quotes").select("*").eq("id", quoteId).eq("user_id", user.id).maybeSingle();
       if (!q) throw new PayErr("Quote not found or access denied", 404, "QUOTE_NOT_FOUND");
       if (new Date(String(q.expires_at)).getTime() < Date.now()) throw new PayErr("Quote has expired", 400, "QUOTE_EXPIRED");
@@ -656,7 +686,16 @@ export async function handlePaymentRoute(
 
     const statusMatch = norm.match(/^\/payments\/([^/]+)\/status$/);
     if (req.method === "GET" && statusMatch) {
-      const id = decodeURIComponent(statusMatch[1]);
+      let id = "";
+      try {
+        id = decodeURIComponent(statusMatch[1]).trim();
+      } catch {
+        throw new PayErr("Invalid payment ID encoding", 400, "INVALID_PAYMENT_ID");
+      }
+      // Strictly validate before interpolating into PostgREST .or() filter
+      if (!/^[a-zA-Z0-9_-]{4,128}$/.test(id)) {
+        throw new PayErr("Invalid payment ID format", 400, "INVALID_PAYMENT_ID");
+      }
       const { data: payRow } = await db
         .from("payments")
         .select("*")
