@@ -298,9 +298,13 @@ export function AdminPaymentsPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="refund-modal-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !refunding) setRefundTarget(null);
+          }}
         >
           <Card className="w-full max-w-md border border-line bg-surface p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-ink">Issue Razorpay Refund</h3>
+            <h3 id="refund-modal-title" className="text-base font-bold text-ink">Issue Razorpay Refund</h3>
             <p className="mt-1 font-mono text-xs text-muted">{refundTarget.razorpayPaymentId}</p>
             <form onSubmit={handleConfirmRefund} className="mt-4 space-y-3">
               <div>
