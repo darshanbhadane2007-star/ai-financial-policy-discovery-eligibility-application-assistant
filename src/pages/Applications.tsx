@@ -38,27 +38,41 @@ export function Applications() {
       return;
     }
     setError(null);
-    const created = await createApplication(user, {
-      scheme_id: form.scheme_id.trim() || form.scheme_name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48),
-      scheme_name: form.scheme_name.trim(),
-      reference_no: form.reference_no.trim(),
-      status: form.status,
-      important_date: form.important_date || null,
-      notes: form.notes.trim(),
-    });
-    setApps((prev) => [created, ...prev]);
-    setForm({ scheme_id: '', scheme_name: '', reference_no: '', status: 'Draft', important_date: '', notes: '' });
-    setCreating(false);
+    try {
+      const created = await createApplication(user, {
+        scheme_id: form.scheme_id.trim() || form.scheme_name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48),
+        scheme_name: form.scheme_name.trim(),
+        reference_no: form.reference_no.trim(),
+        status: form.status,
+        important_date: form.important_date || null,
+        notes: form.notes.trim(),
+      });
+      setApps((prev) => [created, ...prev]);
+      setForm({ scheme_id: '', scheme_name: '', reference_no: '', status: 'Draft', important_date: '', notes: '' });
+      setCreating(false);
+    } catch (err) {
+      setError((err as Error).message || 'Could not save application.');
+    }
   };
 
   const handleStatusChange = async (app: UserApplication, status: ApplicationStatus) => {
-    const updated = await updateApplication(user, app, { status });
-    setApps((prev) => prev.map((a) => (a.id === app.id ? updated : a)));
+    setError(null);
+    try {
+      const updated = await updateApplication(user, app, { status });
+      setApps((prev) => prev.map((a) => (a.id === app.id ? updated : a)));
+    } catch (err) {
+      setError((err as Error).message || 'Could not update application status.');
+    }
   };
 
   const handleDelete = async (id: string) => {
-    await deleteApplication(user, id);
-    setApps((prev) => prev.filter((a) => a.id !== id));
+    setError(null);
+    try {
+      await deleteApplication(user, id);
+      setApps((prev) => prev.filter((a) => a.id !== id));
+    } catch (err) {
+      setError((err as Error).message || 'Could not delete application.');
+    }
   };
 
   return (
