@@ -264,6 +264,8 @@ function evaluateEligibility(s: SchemeRow, p: UserProfile) {
       const txt = String(c ?? "").trim();
       if (txt) unverified.push(txt);
     }
+  } else if (typeof s.eligibility_conditions === "string" && s.eligibility_conditions.trim()) {
+    unverified.push(s.eligibility_conditions.trim());
   }
   const hasStructuredCheck = verified.length > 0 || failed.length > 0 || missing.length > 0;
   if (!hasStructuredCheck && unverified.length === 0) {
@@ -311,6 +313,7 @@ function evaluateEligibility(s: SchemeRow, p: UserProfile) {
 const ELIGIBILITY_CACHE_TTL_MS = 5 * 60 * 1000;
 const STATS_CACHE_TTL_MS = 2 * 60 * 1000;
 let eligibilitySchemesCache: { rows: SchemeRow[]; expiresAt: number } | null = null;
+let eligibilityLoadPromise: Promise<SchemeRow[]> | null = null;
 let statsCache: { data: Record<string, unknown>; expiresAt: number } | null = null;
 
 async function fetchStatsCached(supabase: ReturnType<typeof createClient>): Promise<Record<string, unknown> | null> {
@@ -327,37 +330,44 @@ async function fetchAllSchemesForEligibility(supabase: ReturnType<typeof createC
   if (eligibilitySchemesCache && Date.now() < eligibilitySchemesCache.expiresAt) {
     return eligibilitySchemesCache.rows;
   }
-  const pageSize = 1000;
-  const selectCols = "scheme_id, name, category, official_source, criteria, eligibility_conditions";
-  const { count, error: countErr } = await supabase
-    .from("schemes")
-    .select("scheme_id", { count: "exact", head: true });
-  if (countErr) throw countErr;
-  const total = Math.max(pageSize, Math.min(20000, count ?? 5000));
-  const offsets: number[] = [];
-  for (let offset = 0; offset < total; offset += pageSize) offsets.push(offset);
+  if (eligibilityLoadPromise) return eligibilityLoadPromise;
 
-  const pages = await Promise.all(
-    offsets.map((offset) =>
-      supabase
-        .from("schemes")
-        .select(selectCols)
-        .order("scheme_id", { ascending: true })
-        .range(offset, offset + pageSize - 1)
-    )
-  );
-  const rows: SchemeRow[] = [];
-  for (const page of pages) {
-    if (page.error) throw page.error;
-    if (page.data) rows.push(...(page.data as SchemeRow[]));
-  }
-  eligibilitySchemesCache = { rows, expiresAt: Date.now() + ELIGIBILITY_CACHE_TTL_MS };
-  return rows;
+  eligibilityLoadPromise = (async () => {
+    const pageSize = 1000;
+    const selectCols = "scheme_id, name, category, official_source, criteria, eligibility_conditions";
+    const { count, error: countErr } = await supabase
+      .from("schemes")
+      .select("scheme_id", { count: "exact", head: true });
+    if (countErr) throw countErr;
+    const total = Math.max(pageSize, Math.min(20000, count ?? 5000));
+    const offsets: number[] = [];
+    for (let offset = 0; offset < total; offset += pageSize) offsets.push(offset);
+
+    const pages = await Promise.all(
+      offsets.map((offset) =>
+        supabase
+          .from("schemes")
+          .select(selectCols)
+          .order("scheme_id", { ascending: true })
+          .range(offset, offset + pageSize - 1)
+      )
+    );
+    const rows: SchemeRow[] = [];
+    for (const page of pages) {
+      if (page.error) throw page.error;
+      if (page.data) rows.push(...(page.data as SchemeRow[]));
+    }
+    eligibilitySchemesCache = { rows, expiresAt: Date.now() + ELIGIBILITY_CACHE_TTL_MS };
+    return rows;
+  })().finally(() => {
+    eligibilityLoadPromise = null;
+  });
+  return eligibilityLoadPromise;
 }
 
 Deno.serve(async (req: Request) => {
   const incomingId = (req.headers.get("x-request-id") ?? "").trim();
-  const reqId = incomingId && incomingId.length <= 64 ? incomingId : crypto.randomUUID();
+  const reqId = /^[a-zA-Z0-9._-]{1,64}$/.test(incomingId) ? incomingId : crypto.randomUUID();
 
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -397,7 +407,7 @@ Deno.serve(async (req: Request) => {
       const rawLimit = Number(url.searchParams.get("limit") ?? 24);
       const rawOffset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Math.max(1, Math.min(100, Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : 24));
-      const offset = Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0);
+      const offset = Math.max(0, Math.min(50000, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0));
 
       let query = supabase
         .from("schemes")
@@ -531,6 +541,12 @@ Deno.serve(async (req: Request) => {
       if (profile.disability_percentage !== undefined && profile.disability_percentage !== null && (!Number.isInteger(profile.disability_percentage) || profile.disability_percentage < 0 || profile.disability_percentage > 100)) {
         return json({ error: "disability_percentage must be an integer between 0 and 100" }, 422, reqId);
       }
+      for (const field of ["state", "district", "gender", "category", "occupation", "education_level", "rural_or_urban", "employment_status"] as const) {
+        const val = profile[field];
+        if (val !== undefined && val !== null && (typeof val !== "string" || val.length > 100)) {
+          return json({ error: `${field} must be a string up to 100 characters` }, 422, reqId);
+        }
+      }
       const schemes = await fetchAllSchemesForEligibility(supabase);
       const order: Record<string, number> = { eligible: 0, unknown: 1, not_eligible: 2 };
       const results = schemes
@@ -540,7 +556,8 @@ Deno.serve(async (req: Request) => {
     }
 
     return json({ error: "Not found", path }, 404, reqId);
-  } catch {
+  } catch (err) {
+    console.error(`[schemeguide-api] reqId=${reqId} unhandled error:`, err instanceof Error ? err.message : String(err));
     return json({ error: "Internal server error" }, 500, reqId);
   }
 });
