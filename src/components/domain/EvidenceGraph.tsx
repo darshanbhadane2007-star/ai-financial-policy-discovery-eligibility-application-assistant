@@ -79,7 +79,7 @@ function ProofRow({
     { icon: 'route', head: rr.evaluationText, sub: rr.reason ? rr.reason.replace(/_/g, ' ').toLowerCase() : 'deterministic rule engine', mono: true },
   ];
   return (
-    <Card interactive className="group cursor-pointer p-0" as="button" onClick={onOpen}>
+    <Card interactive className="group cursor-pointer p-0" as="button" type="button" onClick={onOpen}>
       <div className="flex flex-col md:flex-row md:items-stretch">
         {cells.map((c, i) => (
           <div
