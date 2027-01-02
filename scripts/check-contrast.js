@@ -44,7 +44,7 @@ const tokens = [
   { name: 'Primary Button White on Emerald', fg: '#ffffff', bg: '#047857', min: 4.5 },
   { name: 'Light Error Alert on Light BG', fg: '#b42318', bg: '#fbeae8', min: 4.5 },
   { name: 'Light Success Badge on Light BG', fg: '#065f46', bg: '#ecfdf5', min: 4.5 },
-  { name: 'Interactive Emerald Ring on Surface', fg: '#059669', bg: '#f4f4f5', min: 3.0 },
+  { name: 'Interactive Emerald Ring on Surface', fg: '#047857', bg: '#f4f4f5', min: 3.0 },
 
   // Reserved contrast reference pairs
   { name: 'Warning Amber on Warm BG', fg: '#9a5b00', bg: '#fbf1de', min: 4.5 },
