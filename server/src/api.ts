@@ -67,6 +67,15 @@ const JOB_STEPS: ProcessingJob['steps'] = [
   { key: 'facts', label: 'Structured fact extraction', state: 'pending' },
 ];
 
+const MAX_JOBS_CACHE = 500;
+function storeJob(job: ProcessingJob): void {
+  jobsCache.set(job.jobId, job);
+  if (jobsCache.size > MAX_JOBS_CACHE) {
+    const oldest = jobsCache.keys().next().value;
+    if (oldest) jobsCache.delete(oldest);
+  }
+}
+
 export function makeJob(caseId: string): ProcessingJob {
   const job: ProcessingJob = {
     jobId: 'job-' + Math.random().toString(36).slice(2, 8),
@@ -75,11 +84,14 @@ export function makeJob(caseId: string): ProcessingJob {
     progress: 0,
     steps: JOB_STEPS.map((s) => ({ ...s })),
   };
-  jobsCache.set(job.jobId, job);
+  storeJob(job);
   return job;
 }
 
 export function tickJob(job: ProcessingJob): ProcessingJob {
+  if (!job || !Array.isArray(job.steps) || job.steps.length === 0 || job.steps.length > 20) {
+    throw new Error('Invalid job steps payload');
+  }
   const next: ProcessingJob = {
     ...job,
     steps: job.steps.map((s) => ({ ...s })),
@@ -88,7 +100,7 @@ export function tickJob(job: ProcessingJob): ProcessingJob {
   if (activeIdx === -1) {
     next.status = 'COMPLETED';
     next.progress = 100;
-    jobsCache.set(next.jobId, next);
+    storeJob(next);
     return next;
   }
   next.status = 'PROCESSING';
@@ -97,7 +109,7 @@ export function tickJob(job: ProcessingJob): ProcessingJob {
   next.progress = Math.round(((next.steps.length - remaining) / next.steps.length) * 100);
   if (remaining > 0) next.steps[next.steps.findIndex((s) => s.state !== 'done')].state = 'active';
   else next.status = 'COMPLETED';
-  jobsCache.set(next.jobId, next);
+  storeJob(next);
   return next;
 }
 
