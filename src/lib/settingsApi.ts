@@ -123,7 +123,11 @@ function readLocal<T>(kind: string, userId: string): T | null {
 }
 
 function writeLocal<T>(kind: string, userId: string, value: T): void {
-  localStorage.setItem(lsKey(kind, userId), JSON.stringify(value));
+  try {
+    localStorage.setItem(lsKey(kind, userId), JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or restricted browser context errors
+  }
 }
 
 export function isRealSupabaseUser(user: User | null): boolean {
