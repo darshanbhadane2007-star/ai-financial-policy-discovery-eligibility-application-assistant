@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -128,7 +128,12 @@ export function Onboarding() {
     };
   }, [user]);
 
+  const stateReqSeq = useRef(0);
+  const districtReqSeq = useRef(0);
+
   const handleSelectState = async (st: LgdState) => {
+    const seq = ++stateReqSeq.current;
+    ++districtReqSeq.current;
     setSelectedState(st);
     setSelectedDistrict(null);
     setSelectedSubdistrict(null);
@@ -138,13 +143,14 @@ export function Onboarding() {
     setLoadingDistricts(true);
     try {
       const dList = await fetchLgdDistricts(st.lgd_code);
-      setDistricts(dList);
+      if (seq === stateReqSeq.current) setDistricts(dList);
     } finally {
-      setLoadingDistricts(false);
+      if (seq === stateReqSeq.current) setLoadingDistricts(false);
     }
   };
 
   const handleSelectDistrict = async (d: LgdDistrict | null) => {
+    const seq = ++districtReqSeq.current;
     setSelectedDistrict(d);
     setSelectedSubdistrict(null);
     setSelectedVillage(null);
@@ -154,9 +160,9 @@ export function Onboarding() {
     setLoadingSubdistricts(true);
     try {
       const subList = await fetchLgdSubdistricts(d.lgd_code);
-      setSubdistricts(subList);
+      if (seq === districtReqSeq.current) setSubdistricts(subList);
     } finally {
-      setLoadingSubdistricts(false);
+      if (seq === districtReqSeq.current) setLoadingSubdistricts(false);
     }
   };
 
