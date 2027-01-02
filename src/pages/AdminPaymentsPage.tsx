@@ -300,7 +300,7 @@ export function AdminPaymentsPage() {
           aria-modal="true"
           aria-labelledby="refund-modal-title"
           onKeyDown={(e) => {
-            if (e.key === 'Escape' && !refunding) setRefundTarget(null);
+            if (e.key === 'Escape' && !submittingRefund) setRefundTarget(null);
           }}
         >
           <Card className="w-full max-w-md border border-line bg-surface p-6 shadow-2xl">
