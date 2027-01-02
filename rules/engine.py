@@ -25,7 +25,7 @@ class UserProfile(BaseModel):
     disability_status: Optional[bool] = None
     disability_percentage: Optional[int] = Field(None, ge=0, le=100)
     farmer_status: Optional[bool] = None
-    landholding_acres: Optional[float] = Field(None, ge=0)
+    landholding_acres: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
     widow_status: Optional[bool] = None
     minority_status: Optional[bool] = None
     employment_status: Optional[str] = Field(None, max_length=50)
