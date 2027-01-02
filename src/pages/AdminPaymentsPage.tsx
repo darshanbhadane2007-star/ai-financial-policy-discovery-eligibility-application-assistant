@@ -6,30 +6,35 @@ import {
   formatPaiseToInr,
   getAdminPaymentsOverview,
   initiateAdminRefund,
+  type ExtendedAdminPaymentSummary,
 } from '../lib/paymentApi';
-import type { AdminPaymentSummary, PaymentRecord, PaymentStatus, RefundRecord } from '../lib/types';
+import { AdminPricingPanel } from '../components/payment/AdminPricingPanel';
+import type { PaymentRecord, PaymentStatus, RefundRecord } from '../lib/types';
 
 export function AdminPaymentsPage() {
   const pushToast = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
-  const [summary, setSummary] = useState<AdminPaymentSummary | null>(null);
+  const [summary, setSummary] = useState<ExtendedAdminPaymentSummary | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [refunds, setRefunds] = useState<RefundRecord[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'collections' | 'pricing'>('collections');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const [refundTarget, setRefundTarget] = useState<PaymentRecord | null>(null);
   const [refundAmountRupees, setRefundAmountRupees] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [submittingRefund, setSubmittingRefund] = useState(false);
 
-  const load = () => {
+  const load = (from = dateFrom, to = dateTo) => {
     setLoading(true);
     setError(null);
     setIsForbidden(false);
-    getAdminPaymentsOverview()
+    getAdminPaymentsOverview({ from: from || undefined, to: to || undefined })
       .then((res) => {
         setSummary(res.summary);
         setPayments(res.payments);
@@ -118,12 +123,39 @@ export function AdminPaymentsPage() {
             { label: 'Admin Payments' },
           ]}
         />
-        <Button variant="secondary" size="sm" onClick={load} disabled={loading}>
+        <Button variant="secondary" size="sm" onClick={() => load()} disabled={loading}>
           Refresh
         </Button>
       </div>
 
-      {loading ? (
+      <div className="flex flex-wrap gap-2 border-b border-line pb-2" role="tablist" aria-label="Payment administration sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'collections'}
+          onClick={() => setActiveTab('collections')}
+          className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+            activeTab === 'collections' ? 'bg-brand text-white' : 'text-muted hover:bg-surface-sunken hover:text-ink'
+          }`}
+        >
+          Collections &amp; Refunds
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'pricing'}
+          onClick={() => setActiveTab('pricing')}
+          className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+            activeTab === 'pricing' ? 'bg-brand text-white' : 'text-muted hover:bg-surface-sunken hover:text-ink'
+          }`}
+        >
+          Pricing &amp; Coupons
+        </button>
+      </div>
+
+      {activeTab === 'pricing' ? (
+        <AdminPricingPanel />
+      ) : loading ? (
         <div className="space-y-4">
           <Skeleton className="h-24" />
           <Skeleton className="h-64" />
@@ -177,8 +209,52 @@ export function AdminPaymentsPage() {
             </div>
           )}
 
+          {summary?.revenueByService && summary.revenueByService.length > 0 && (
+            <Card className="p-4">
+              <h2 className="mb-3 text-sm font-semibold text-ink">Revenue by Service (Gross vs. Refunded — Pending Excluded)</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[480px] text-left text-xs">
+                  <thead className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                    <tr>
+                      <th className="py-1.5 pr-3">Service ID</th>
+                      <th className="py-1.5 pr-3">Paid Orders</th>
+                      <th className="py-1.5 pr-3">Gross Collected</th>
+                      <th className="py-1.5 pr-3">Refunded</th>
+                      <th className="py-1.5 text-right">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {summary.revenueByService.map((row) => (
+                      <tr key={row.serviceId}>
+                        <td className="py-2 pr-3 font-mono text-ink">{row.serviceId}</td>
+                        <td className="py-2 pr-3 tabular-nums">{row.paidOrders}</td>
+                        <td className="py-2 pr-3 font-mono tabular-nums">{formatPaiseToInr(row.grossPaise)}</td>
+                        <td className="py-2 pr-3 font-mono tabular-nums text-fail">{formatPaiseToInr(row.refundedPaise)}</td>
+                        <td className="py-2 text-right font-mono tabular-nums font-semibold text-brand">{formatPaiseToInr(Math.max(0, row.grossPaise - row.refundedPaise))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
           <Card className="p-4 space-y-4">
             <div className="flex flex-wrap gap-3">
+              <input
+                type="date"
+                aria-label="Filter from date"
+                value={dateFrom}
+                onChange={(e) => { setDateFrom(e.target.value); load(e.target.value, dateTo); }}
+                className="rounded-[6px] border border-line bg-canvas px-3 py-2 text-xs text-ink"
+              />
+              <input
+                type="date"
+                aria-label="Filter to date"
+                value={dateTo}
+                onChange={(e) => { setDateTo(e.target.value); load(dateFrom, e.target.value); }}
+                className="rounded-[6px] border border-line bg-canvas px-3 py-2 text-xs text-ink"
+              />
               <input
                 type="search"
                 value={query}
