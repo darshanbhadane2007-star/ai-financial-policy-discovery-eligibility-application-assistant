@@ -849,8 +849,8 @@ export function evaluateSchemeAgainstProfile(
       checks.push({ key: 'occupation', label: 'Occupation', status: 'missing', detail: `Requires ${reqOcc}. Add your occupation to verify.` });
     } else {
       const po = profile.occupation.trim().toLowerCase();
-      const tokens = reqOcc.toLowerCase().replaceAll('/', ',').split(',').map((t) => t.trim()).filter(Boolean);
-      if (!tokens.some((t) => po.includes(t) || t.includes(po))) {
+      const tokens = reqOcc.toLowerCase().replace(/\//g, ',').split(',').map((t: string) => t.trim()).filter(Boolean);
+      if (!tokens.some((t: string) => po.includes(t) || t.includes(po))) {
         failed = true;
         checks.push({ key: 'occupation', label: 'Occupation', status: 'fail', detail: `Requires occupation: ${reqOcc}.` });
       } else {
