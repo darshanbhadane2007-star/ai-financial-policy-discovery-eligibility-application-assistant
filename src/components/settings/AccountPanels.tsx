@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import {
   AlertTriangle,
@@ -90,6 +90,17 @@ export function ConfirmDialog({
   onConfirm: () => void;
 }) {
   const [typed, setTyped] = useState('');
+  useEffect(() => {
+    if (!open) {
+      setTyped('');
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, busy, onCancel]);
   if (!open) return null;
   const disabled = busy || (requireText ? typed.trim() !== requireText : false);
 
