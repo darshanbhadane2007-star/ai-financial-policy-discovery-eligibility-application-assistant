@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { RouterProvider, Routes, useLocation, useNavigate } from './lib/router';
 import { LanguageProvider } from './lib/i18n';
@@ -183,6 +183,29 @@ function AuthedApp() {
   );
 }
 
+class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div role="alert" className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+          <p className="font-display text-xl font-semibold text-ink">Something went wrong loading this view</p>
+          <p className="mt-2 max-w-md text-sm text-muted">
+            Please reload the page to retry. If the issue persists after a deployment update, clear cached site data.
+          </p>
+          <Button variant="secondary" className="mt-5" onClick={() => window.location.reload()}>
+            Reload page
+          </Button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -191,10 +214,12 @@ export default function App() {
           <ToastProvider>
             <AuthProvider>
               <CaseProvider>
-                <Routes
-                  routes={[{ path: '/', element: <SignInCard /> }]}
-                  fallback={<AuthedApp />}
-                />
+                <AppErrorBoundary>
+                  <Routes
+                    routes={[{ path: '/', element: <SignInCard /> }]}
+                    fallback={<AuthedApp />}
+                  />
+                </AppErrorBoundary>
               </CaseProvider>
             </AuthProvider>
           </ToastProvider>
