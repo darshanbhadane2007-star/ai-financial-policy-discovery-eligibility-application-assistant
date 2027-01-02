@@ -5,6 +5,7 @@ Uses only Python stdlib + NumPy + SciPy + scikit-learn (already installed).
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from collections import Counter
@@ -58,8 +59,9 @@ def _load_geo_lookup() -> dict[str, set[str]]:
             for k, states_set in sub_map.items():
                 if len(states_set) == 1:
                     lookup[k] = states_set
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger("schemeguide.retrieval").warning("Failed to load LGD geo lookup: %s", exc)
+        return {}
     _GEO_CACHE = lookup
     return _GEO_CACHE
 
