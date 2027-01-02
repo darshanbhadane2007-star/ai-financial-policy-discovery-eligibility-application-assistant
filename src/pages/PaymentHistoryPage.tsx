@@ -125,7 +125,7 @@ export function PaymentHistoryPage() {
       ) : payments.length === 0 ? (
         <Card className="p-8 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-sunken">
-            <Icon name="fileText" size={22} className="text-muted" />
+            <Icon name="doc" size={22} className="text-muted" />
           </div>
           <p className="text-base font-semibold text-ink">No service payments yet</p>
           <p className="mt-1 text-sm text-muted">
