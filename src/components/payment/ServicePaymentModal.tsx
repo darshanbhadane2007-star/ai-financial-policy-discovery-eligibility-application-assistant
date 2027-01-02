@@ -325,7 +325,7 @@ export function ServicePaymentModal({
             <div>
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-050 text-brand">
-                  <Icon name="fileText" size={16} />
+                  <Icon name="doc" size={16} />
                 </span>
                 <h3 id="payment-modal-title" className="text-base font-bold text-ink">
                   SchemeGuide Service Fee Summary
