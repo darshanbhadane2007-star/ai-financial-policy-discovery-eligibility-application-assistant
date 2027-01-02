@@ -4,6 +4,7 @@ import { Link, useNavigate } from '../lib/router';
 import { PageHeader } from '../components/layout/AppShell';
 import { Alert, Badge, Button, Card, Icon, Skeleton, cx } from '../components/ui';
 import { DecisionBadge, DOC_META } from '../components/domain/decision';
+import { validateOfficialUrl } from '../lib/saasApi';
 import type { Decision, RequiredDocument } from '../lib/types';
 import { ServicePaymentModal } from '../components/payment/ServicePaymentModal';
 
@@ -90,11 +91,16 @@ export function Guidance() {
                   >
                     <Icon name="check" size={14} /> Get Application Assistance
                   </Button>
-                  <a href={scheme.applicationUrl} target="_blank" rel="noreferrer">
-                    <Button variant="secondary" size="sm">
-                      <Icon name="link" size={14} /> Official portal
-                    </Button>
-                  </a>
+                  {(() => {
+                    const safePortalUrl = validateOfficialUrl(scheme.applicationUrl);
+                    return safePortalUrl ? (
+                      <a href={safePortalUrl} target="_blank" rel="noopener noreferrer">
+                        <Button variant="secondary" size="sm">
+                          <Icon name="link" size={14} /> Official portal
+                        </Button>
+                      </a>
+                    ) : null;
+                  })()}
                 </div>
               </div>
 
@@ -124,16 +130,19 @@ export function Guidance() {
                           <p className={cx('text-sm', i === 0 ? 'font-medium text-ink' : 'text-ink-700')}>
                             {step}
                           </p>
-                          {i === scheme.applicationProcess.length - 1 && (
-                            <a
-                              href={scheme.applicationUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="mt-2 inline-flex items-center gap-1.5 rounded-[6px] border border-brand px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand-050 transition-colors"
-                            >
-                              <Icon name="link" size={13} /> Open official portal
-                            </a>
-                          )}
+                          {i === scheme.applicationProcess.length - 1 && (() => {
+                            const safePortalUrl = validateOfficialUrl(scheme.applicationUrl);
+                            return safePortalUrl ? (
+                              <a
+                                href={safePortalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-2 inline-flex items-center gap-1.5 rounded-[6px] border border-brand px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand-050 transition-colors"
+                              >
+                                <Icon name="link" size={13} /> Open official portal
+                              </a>
+                            ) : null;
+                          })()}
                         </div>
                       </li>
                     ))}
