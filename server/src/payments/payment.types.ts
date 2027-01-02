@@ -102,10 +102,13 @@ export function formatPaise(paise: number): string {
 }
 
 export function resolveServicePackage(serviceId?: string): ServicePackage {
-  if (serviceId && Object.prototype.hasOwnProperty.call(SERVICE_CATALOGUE, serviceId)) {
+  if (serviceId === undefined || serviceId === '') {
+    return SERVICE_CATALOGUE[DEFAULT_SERVICE_ID];
+  }
+  if (Object.prototype.hasOwnProperty.call(SERVICE_CATALOGUE, serviceId)) {
     return SERVICE_CATALOGUE[serviceId];
   }
-  return SERVICE_CATALOGUE[DEFAULT_SERVICE_ID];
+  throw new PaymentError(`Unknown serviceId: ${serviceId}`, 400, 'INVALID_SERVICE_ID');
 }
 
 export function calculatePackageTotals(pkg: ServicePackage): {
