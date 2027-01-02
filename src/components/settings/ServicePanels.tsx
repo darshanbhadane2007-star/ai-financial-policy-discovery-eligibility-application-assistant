@@ -34,13 +34,21 @@ function PolicyModal({
   doc: 'privacy' | 'terms' | null;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    if (!doc) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [doc, onClose]);
   if (!doc) return null;
   const isPrivacy = doc === 'privacy';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="policy-modal-title">
       <Card className="max-h-[82vh] w-full max-w-xl overflow-y-auto border border-line bg-canvas p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-line/30 pb-3">
-          <h3 className="font-display text-base font-semibold text-ink">
+          <h3 id="policy-modal-title" className="font-display text-base font-semibold text-ink">
             {isPrivacy ? 'Privacy Policy — SchemeGuide' : 'Terms & Conditions — SchemeGuide'}
           </h3>
           <button type="button" onClick={onClose} aria-label="Close document" className="rounded p-1 text-muted hover:bg-surface-sunken">
@@ -166,7 +174,9 @@ export function BillingPanel({
         setApplications(res.applications);
         setQuotes(res.quotes);
       })
-      .catch(() => {})
+      .catch((err) => {
+        onToast((err as Error).message || 'Could not load payment history.', 'fail');
+      })
       .finally(() => setLoading(false));
   };
 
