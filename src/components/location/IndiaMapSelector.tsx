@@ -161,6 +161,8 @@ export function IndiaMapSelector({
         return [...prev, ...res.items.filter((v) => !seen.has(v.lgd_code))];
       });
       setVillageTotal(res.total);
+    } catch {
+      setVillageDataStatus('pending_lgd_import');
     } finally {
       setLoadingMoreVillages(false);
     }
