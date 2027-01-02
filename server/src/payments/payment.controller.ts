@@ -178,7 +178,10 @@ export async function handleRefundPayment(req: Request, res: Response): Promise<
       paymentId: req.params.paymentId,
       amountPaise: parsedAmount,
       reason: typeof reason === 'string' ? reason : undefined,
-      idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
+      idempotencyKey:
+        typeof idempotencyKey === 'string' && idempotencyKey.trim().length <= 128
+          ? idempotencyKey.trim()
+          : undefined,
       adminUserId: req.user!.id,
     });
     res.status(201).json(result);
