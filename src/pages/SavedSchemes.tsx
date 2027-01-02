@@ -17,12 +17,14 @@ export function SavedSchemes() {
   const { user } = useAuth();
   const [rows, setRows] = useState<SavedScheme[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>(loadCompareIds);
 
   useEffect(() => {
     let active = true;
     fetchSavedSchemes(user)
       .then((data) => { if (active) setRows(data); })
+      .catch((err) => { if (active) setError((err as Error).message || 'Could not load saved schemes.'); })
       .finally(() => { if (active) setLoading(false); });
     const onCmp = () => setCompareIds(loadCompareIds());
     window.addEventListener('schemeguide_compare_change', onCmp);
@@ -33,18 +35,33 @@ export function SavedSchemes() {
   }, [user]);
 
   const handleRemove = async (s: SavedScheme) => {
-    await toggleSavedScheme(user, { scheme_id: s.scheme_id, scheme_name: s.scheme_name }, true);
-    setRows((prev) => prev.filter((r) => r.scheme_id !== s.scheme_id));
+    setError(null);
+    try {
+      await toggleSavedScheme(user, { scheme_id: s.scheme_id, scheme_name: s.scheme_name }, true);
+      setRows((prev) => prev.filter((r) => r.scheme_id !== s.scheme_id));
+    } catch (err) {
+      setError((err as Error).message || 'Could not remove saved scheme.');
+    }
   };
 
   const handleNoteBlur = async (s: SavedScheme, note: string) => {
     if (note === s.notes) return;
-    await updateSavedNote(user, s.scheme_id, note);
-    setRows((prev) => prev.map((r) => (r.scheme_id === s.scheme_id ? { ...r, notes: note } : r)));
+    setError(null);
+    try {
+      await updateSavedNote(user, s.scheme_id, note);
+      setRows((prev) => prev.map((r) => (r.scheme_id === s.scheme_id ? { ...r, notes: note } : r)));
+    } catch (err) {
+      setError((err as Error).message || 'Could not save note.');
+    }
   };
 
   return (
     <div className="space-y-6">
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+          {error}
+        </div>
+      )}
       <PageHeader
         title="Saved Schemes"
         subtitle="Your shortlisted central and state schemes with personal notes."
