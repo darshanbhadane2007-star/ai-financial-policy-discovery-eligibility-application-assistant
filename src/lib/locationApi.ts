@@ -735,7 +735,12 @@ const SUPPORTED_CRITERIA_KEYS = new Set([
   'occupation',
   'bpl_required',
   'farmer_required',
+  'max_landholding_acres',
   'disability_required',
+  'min_disability_percentage',
+  'widow_required',
+  'minority_required',
+  'rural_or_urban',
 ]);
 
 export function evaluateSchemeAgainstProfile(
@@ -818,17 +823,39 @@ export function evaluateSchemeAgainstProfile(
     }
   }
 
-  // Category check
-  const reqCats = Array.isArray(crit.category) ? crit.category.map((c) => String(c).toUpperCase()) : [];
+  // Category check (accepts array or single string, matching rules/engine.py)
+  const reqCats = Array.isArray(crit.category)
+    ? crit.category.map((c) => String(c).trim().toUpperCase()).filter(Boolean)
+    : typeof crit.category === 'string' && crit.category.trim()
+    ? [crit.category.trim().toUpperCase()]
+    : [];
   if (reqCats.length > 0) {
     if (!profile?.social_category) {
       missingCount++;
       checks.push({ key: 'category', label: 'Social Category', status: 'missing', detail: `Applies to ${reqCats.join(', ')}. Optional — add to verify.` });
-    } else if (!reqCats.includes(profile.social_category.toUpperCase())) {
+    } else if (!reqCats.includes(profile.social_category.trim().toUpperCase())) {
       failed = true;
       checks.push({ key: 'category', label: 'Social Category', status: 'fail', detail: `Scheme specifies ${reqCats.join(', ')}.` });
     } else {
       checks.push({ key: 'category', label: 'Social Category', status: 'pass', detail: `Category ${profile.social_category} matches.` });
+    }
+  }
+
+  // Occupation check (matching rules/engine.py token logic)
+  if (typeof crit.occupation === 'string' && crit.occupation.trim()) {
+    const reqOcc = crit.occupation.trim();
+    if (!profile?.occupation?.trim()) {
+      missingCount++;
+      checks.push({ key: 'occupation', label: 'Occupation', status: 'missing', detail: `Requires ${reqOcc}. Add your occupation to verify.` });
+    } else {
+      const po = profile.occupation.trim().toLowerCase();
+      const tokens = reqOcc.toLowerCase().replaceAll('/', ',').split(',').map((t) => t.trim()).filter(Boolean);
+      if (!tokens.some((t) => po.includes(t) || t.includes(po))) {
+        failed = true;
+        checks.push({ key: 'occupation', label: 'Occupation', status: 'fail', detail: `Requires occupation: ${reqOcc}.` });
+      } else {
+        checks.push({ key: 'occupation', label: 'Occupation', status: 'pass', detail: `Occupation "${profile.occupation}" matches.` });
+      }
     }
   }
 
@@ -865,7 +892,70 @@ export function evaluateSchemeAgainstProfile(
       failed = true;
       checks.push({ key: 'disability', label: 'Disability Status', status: 'fail', detail: 'Scheme requires disability eligibility.' });
     } else {
-      checks.push({ key: 'disability', label: 'Disability Status', status: 'pass', detail: 'Disability status satisfied.' });
+      const minPct = typeof crit.min_disability_percentage === 'number' ? crit.min_disability_percentage : undefined;
+      if (minPct !== undefined) {
+        if (profile.disability_percentage == null) {
+          missingCount++;
+          checks.push({ key: 'disability_pct', label: 'Disability Percentage', status: 'missing', detail: `Requires at least ${minPct}% disability.` });
+        } else if (profile.disability_percentage < minPct) {
+          failed = true;
+          checks.push({ key: 'disability_pct', label: 'Disability Percentage', status: 'fail', detail: `${profile.disability_percentage}% is below required ${minPct}%.` });
+        } else {
+          checks.push({ key: 'disability_pct', label: 'Disability Percentage', status: 'pass', detail: `${profile.disability_percentage}% meets ${minPct}% threshold.` });
+        }
+      } else {
+        checks.push({ key: 'disability', label: 'Disability Status', status: 'pass', detail: 'Disability status satisfied.' });
+      }
+    }
+  }
+
+  const maxLand = typeof crit.max_landholding_acres === 'number' ? crit.max_landholding_acres : undefined;
+  if (maxLand !== undefined) {
+    if (profile?.landholding_acres == null) {
+      missingCount++;
+      checks.push({ key: 'landholding', label: 'Landholding Ceiling', status: 'missing', detail: `Ceiling is ${maxLand} acres. Add landholding to verify.` });
+    } else if (profile.landholding_acres > maxLand) {
+      failed = true;
+      checks.push({ key: 'landholding', label: 'Landholding Ceiling', status: 'fail', detail: `${profile.landholding_acres} acres exceeds limit of ${maxLand} acres.` });
+    } else {
+      checks.push({ key: 'landholding', label: 'Landholding Ceiling', status: 'pass', detail: `${profile.landholding_acres} acres is within ${maxLand} acres.` });
+    }
+  }
+
+  if (crit.widow_required === true) {
+    if (profile?.widow_status == null) {
+      missingCount++;
+      checks.push({ key: 'widow', label: 'Widow Status', status: 'missing', detail: 'Scheme is designated for widows.' });
+    } else if (!profile.widow_status) {
+      failed = true;
+      checks.push({ key: 'widow', label: 'Widow Status', status: 'fail', detail: 'Scheme is designated for widows.' });
+    } else {
+      checks.push({ key: 'widow', label: 'Widow Status', status: 'pass', detail: 'Widow status satisfied.' });
+    }
+  }
+
+  if (crit.minority_required === true) {
+    if (profile?.minority_status == null) {
+      missingCount++;
+      checks.push({ key: 'minority', label: 'Minority Status', status: 'missing', detail: 'Scheme is designated for minority communities.' });
+    } else if (!profile.minority_status) {
+      failed = true;
+      checks.push({ key: 'minority', label: 'Minority Status', status: 'fail', detail: 'Scheme is designated for minority communities.' });
+    } else {
+      checks.push({ key: 'minority', label: 'Minority Status', status: 'pass', detail: 'Minority status satisfied.' });
+    }
+  }
+
+  if (typeof crit.rural_or_urban === 'string' && crit.rural_or_urban.trim()) {
+    const reqArea = crit.rural_or_urban.trim();
+    if (!profile?.rural_or_urban) {
+      missingCount++;
+      checks.push({ key: 'area', label: 'Residence Area', status: 'missing', detail: `Applies to ${reqArea} residents only.` });
+    } else if (profile.rural_or_urban.toLowerCase() !== reqArea.toLowerCase()) {
+      failed = true;
+      checks.push({ key: 'area', label: 'Residence Area', status: 'fail', detail: `Applies to ${reqArea} residents only.` });
+    } else {
+      checks.push({ key: 'area', label: 'Residence Area', status: 'pass', detail: `Matches ${reqArea} residence.` });
     }
   }
 
