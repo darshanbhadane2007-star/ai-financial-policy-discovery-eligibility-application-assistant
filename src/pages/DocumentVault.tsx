@@ -65,14 +65,24 @@ export function DocumentVault() {
 
   const handleConsent = async (doc: VaultDocument) => {
     if (!user) return;
-    await toggleVaultConsent(user, doc.id, !doc.consent_reuse);
-    setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...d, consent_reuse: !d.consent_reuse } : d)));
+    setError(null);
+    try {
+      await toggleVaultConsent(user, doc.id, !doc.consent_reuse);
+      setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...d, consent_reuse: !d.consent_reuse } : d)));
+    } catch (err) {
+      setError((err as Error).message || 'Could not update document consent.');
+    }
   };
 
   const handleDelete = async (doc: VaultDocument) => {
     if (!user) return;
-    await deleteVaultDocument(user, doc);
-    setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    setError(null);
+    try {
+      await deleteVaultDocument(user, doc);
+      setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    } catch (err) {
+      setError((err as Error).message || 'Could not delete document.');
+    }
   };
 
   return (
