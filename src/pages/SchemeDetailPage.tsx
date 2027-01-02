@@ -373,14 +373,14 @@ export function SchemeDetailPage() {
                           )}
                           <div><dt className="inline font-semibold text-zinc-800">Academic year:</dt> <dd className="inline">{doc.academic_year}</dd></div>
                         </dl>
-                        {doc.document_sources?.official_url && (
+                        {validateOfficialUrl(doc.document_sources?.official_url) && (
                           <a
-                            href={doc.document_sources.official_url}
+                            href={validateOfficialUrl(doc.document_sources?.official_url)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 hover:underline"
                           >
-                            Source: {doc.document_sources.title} (verified {doc.document_sources.verified_at})
+                            Source: {doc.document_sources!.title} (verified {doc.document_sources!.verified_at})
                             <ExternalLink className="h-3 w-3" aria-hidden="true" />
                           </a>
                         )}
