@@ -20,6 +20,17 @@ const isProd = () => process.env.NODE_ENV === 'production';
 const allowDemoAuth = () =>
   !isProd() && (process.env.NODE_ENV === 'test' || process.env.ALLOW_DEMO_AUTH === 'true');
 
+function getJwtAlg(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    return typeof header?.alg === 'string' ? header.alg : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Verifies an HS256 JWT using SUPABASE_JWT_SECRET with timing-safe comparison.
  * Returns the verified payload or null if invalid / expired / wrong signature.
@@ -139,7 +150,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   // 1. Cryptographic HS256 JWT verification when secret is configured
   const jwtSecret = process.env.SUPABASE_JWT_SECRET;
-  if (jwtSecret) {
+  const alg = getJwtAlg(token);
+  if (jwtSecret && (!alg || alg === 'HS256')) {
     const payload = verifyHs256Jwt(token, jwtSecret);
     if (payload) {
       const appMeta =
