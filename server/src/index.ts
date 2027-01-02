@@ -14,7 +14,8 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   const incoming = String(req.headers['x-request-id'] || '').trim();
-  res.set('X-Request-Id', incoming && incoming.length <= 64 ? incoming : crypto.randomUUID());
+  const safeReqId = /^[a-zA-Z0-9._-]{1,64}$/.test(incoming) ? incoming : crypto.randomUUID();
+  res.set('X-Request-Id', safeReqId);
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
@@ -43,6 +44,10 @@ function rateLimit(bucket: string, maxReq: number, windowMs: number) {
       for (const [k, v] of rateBuckets) {
         if (v.length === 0 || now - v[v.length - 1] >= windowMs) rateBuckets.delete(k);
       }
+      if (rateBuckets.size > 10_000) {
+        const oldest = rateBuckets.keys().next().value;
+        if (oldest) rateBuckets.delete(oldest);
+      }
     }
     next();
   };
@@ -68,6 +73,10 @@ app.use(express.json({ limit: '256kb' }));
 const paymentsLimiter = rateLimit('payments', 60, 60_000);
 app.use('/payments', paymentsLimiter);
 app.use('/api/v1/payments', paymentsLimiter);
+app.use('/applications', paymentsLimiter);
+app.use('/api/v1/applications', paymentsLimiter);
+app.use('/quotes', paymentsLimiter);
+app.use('/api/v1/quotes', paymentsLimiter);
 app.use('/api/v1', paymentRouter);
 app.use('/', paymentRouter);
 
@@ -155,7 +164,9 @@ app.post('/api/v1/jobs', requireAuthInProd, rateLimit('jobs', 30, 60_000), async
 app.post('/api/v1/jobs/:jobId/tick', requireAuthInProd, rateLimit('jobs', 60, 60_000), async (req, res) => {
   try {
     const { job } = req.body || {};
-    if (!job) return res.status(400).json({ error: 'Job payload required' });
+    if (!job || !Array.isArray(job.steps) || job.steps.length === 0) {
+      return res.status(400).json({ error: 'Valid job payload with steps array required' });
+    }
     const result = tickJob(job);
     res.json(result);
   } catch {
@@ -171,7 +182,7 @@ app.post('/api/v1/jobs/:jobId/tick', requireAuthInProd, rateLimit('jobs', 60, 60
 app.get('/api/v1/currency/:amount', (req, res) => {
   try {
     const amount = Number(req.params.amount);
-    if (isNaN(amount)) return res.status(400).json({ error: 'Invalid amount' });
+    if (!Number.isFinite(amount)) return res.status(400).json({ error: 'Invalid amount' });
     res.json(currency(amount));
   } catch {
     res.status(500).json({ error: 'Failed to format currency' });
