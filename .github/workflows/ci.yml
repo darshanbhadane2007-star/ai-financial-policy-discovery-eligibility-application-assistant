@@ -41,6 +41,9 @@ jobs:
       - name: Run colour contrast audit
         run: pnpm test:contrast
 
+      - name: Type-check frontend
+        run: npx tsc --noEmit
+
       - name: Build production frontend
         run: pnpm build
 
@@ -92,6 +95,10 @@ jobs:
       - name: Install Express dependencies
         working-directory: server
         run: pnpm install --frozen-lockfile
+
+      - name: Type-check Express service
+        working-directory: server
+        run: pnpm build
 
       - name: Run Express tests
         working-directory: server
