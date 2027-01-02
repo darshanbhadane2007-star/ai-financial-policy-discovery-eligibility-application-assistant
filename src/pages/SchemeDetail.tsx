@@ -5,6 +5,7 @@ import { PageHeader } from '../components/layout/AppShell';
 import { Alert, Badge, Button, Card, Icon, Skeleton, Tabs, cx } from '../components/ui';
 import { DecisionBadge, DOC_META, RuleStatusIcon } from '../components/domain/decision';
 import { EvidenceGraph, EvidencePanel } from '../components/domain/EvidenceGraph';
+import { validateOfficialUrl } from '../lib/saasApi';
 import type { RuleResult } from '../lib/types';
 
 export function SchemeDetail() {
@@ -41,9 +42,14 @@ export function SchemeDetail() {
           { label: scheme.schemeId },
         ]}
         actions={
-          <a href={scheme.applicationUrl} target="_blank" rel="noreferrer">
-            <Button variant="secondary"><Icon name="link" size={15} /> Official portal</Button>
-          </a>
+          (() => {
+            const safeUrl = validateOfficialUrl(scheme.applicationUrl);
+            return safeUrl ? (
+              <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                <Button variant="secondary"><Icon name="link" size={15} /> Official portal</Button>
+              </a>
+            ) : undefined;
+          })()
         }
       />
 
@@ -331,9 +337,14 @@ function GeneralView({ scheme }: { scheme: any }) {
             <p className="text-sm font-medium text-ink">{scheme.officialSource}</p>
             <p className="text-xs text-muted">Last verified {scheme.lastVerified}</p>
           </div>
-          <a href={scheme.applicationUrl} target="_blank" rel="noreferrer">
-            <Button variant="secondary" size="sm"><Icon name="link" size={14} /> Visit</Button>
-          </a>
+          {(() => {
+            const safeUrl = validateOfficialUrl(scheme.applicationUrl);
+            return safeUrl ? (
+              <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                <Button variant="secondary" size="sm"><Icon name="link" size={14} /> Visit</Button>
+              </a>
+            ) : null;
+          })()}
         </Card>
       </section>
     </div>
