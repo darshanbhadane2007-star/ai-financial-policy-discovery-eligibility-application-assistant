@@ -176,7 +176,7 @@ export function ModernPaymentForm({
       {/* Form Body */}
       <form onSubmit={handleSubmit} className="p-6 space-y-4">
         {errorMsg && (
-          <div className="flex items-center gap-2 rounded-lg bg-fail-050 p-3 text-xs text-fail border border-fail/20">
+          <div role="alert" className="flex items-center gap-2 rounded-lg bg-fail-050 p-3 text-xs text-fail border border-fail/20">
             <AlertCircle size={15} className="shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -185,9 +185,10 @@ export function ModernPaymentForm({
         {method === "upi" && (
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-ink mb-1.5">Enter Virtual Payment Address (UPI ID)</label>
+              <label htmlFor="mpf-upi-id" className="block text-xs font-semibold text-ink mb-1.5">Enter Virtual Payment Address (UPI ID)</label>
               <div className="relative">
                 <input
+                  id="mpf-upi-id"
                   type="text"
                   placeholder="mobilenumber@upi or name@okaxis"
                   value={upiId}
@@ -219,8 +220,9 @@ export function ModernPaymentForm({
         {method === "card" && (
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-ink mb-1">Card Number</label>
+              <label htmlFor="mpf-card-number" className="block text-xs font-semibold text-ink mb-1">Card Number</label>
               <input
+                id="mpf-card-number"
                 type="text"
                 placeholder="4000 1234 5678 9010"
                 value={cardNumber}
@@ -231,8 +233,9 @@ export function ModernPaymentForm({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1">Expiry Date</label>
+                <label htmlFor="mpf-expiry" className="block text-xs font-semibold text-ink mb-1">Expiry Date</label>
                 <input
+                  id="mpf-expiry"
                   type="text"
                   placeholder="MM/YY"
                   value={expiry}
@@ -242,8 +245,9 @@ export function ModernPaymentForm({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1">CVV / CVC</label>
+                <label htmlFor="mpf-cvv" className="block text-xs font-semibold text-ink mb-1">CVV / CVC</label>
                 <input
+                  id="mpf-cvv"
                   type="password"
                   placeholder="•••"
                   value={cvv}
