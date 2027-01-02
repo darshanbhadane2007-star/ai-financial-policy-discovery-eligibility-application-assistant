@@ -9,6 +9,7 @@ import {
 import { Link } from '../lib/router';
 import { PageHeader } from '../components/layout/AppShell';
 import { Badge, Card, Skeleton, cx } from '../components/ui';
+import { validateOfficialUrl } from '../lib/saasApi';
 import {
   fetchPortalDetails,
   type GovernmentDepartment,
@@ -69,9 +70,9 @@ export function PortalPage() {
           { label: 'MahaDBT 2.0' },
         ]}
         actions={
-          portal?.official_url ? (
+          validateOfficialUrl(portal?.official_url) ? (
             <a
-              href={portal.official_url}
+              href={validateOfficialUrl(portal?.official_url)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800"
@@ -101,7 +102,7 @@ export function PortalPage() {
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 text-xs">
             <p className="font-semibold text-emerald-900">MahaDBT 2.0 (2026–27 Fresh &amp; Renewal)</p>
             <a
-              href={portal?.official_url || 'https://mahadbt2.maharashtra.gov.in/'}
+              href={validateOfficialUrl(portal?.official_url) || 'https://mahadbt2.maharashtra.gov.in/'}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-1 inline-flex items-center gap-1 font-mono text-emerald-700 underline"
@@ -115,7 +116,7 @@ export function PortalPage() {
               As of January 1, 2027, the stated 2025–26 submission deadline has passed — verify any official extension directly on the portal.
             </p>
             <a
-              href={portal?.legacy_url || 'https://mahadbt.maharashtra.gov.in/'}
+              href={validateOfficialUrl(portal?.legacy_url) || 'https://mahadbt.maharashtra.gov.in/'}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-1 inline-flex items-center gap-1 font-mono text-zinc-600 underline"
@@ -176,7 +177,7 @@ export function PortalPage() {
           <Card className="col-span-full p-8 text-center text-sm text-zinc-600">
             No indexed schemes linked to this department yet. Check official portal{' '}
             <a
-              href={portal?.official_url || 'https://mahadbt2.maharashtra.gov.in/'}
+              href={validateOfficialUrl(portal?.official_url) || 'https://mahadbt2.maharashtra.gov.in/'}
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-emerald-700 underline"
