@@ -358,11 +358,12 @@ export async function toggleSavedScheme(
     if (error) throw error;
     return true;
   }
-  const cur = lsGet<SavedScheme[]>(SAVED_KEY, []);
+  const key = scopedKey(SAVED_KEY, user);
+  const cur = lsGet<SavedScheme[]>(key, []);
   const next = currentlySaved
     ? cur.filter((s) => s.scheme_id !== scheme.scheme_id)
     : [{ ...scheme, notes: '', created_at: new Date().toISOString() }, ...cur];
-  lsSet(SAVED_KEY, next);
+  lsSet(key, next);
   return !currentlySaved;
 }
 
@@ -376,8 +377,9 @@ export async function updateSavedNote(user: User | null, schemeId: string, notes
     if (error) throw error;
     return;
   }
-  const cur = lsGet<SavedScheme[]>(SAVED_KEY, []);
-  lsSet(SAVED_KEY, cur.map((s) => (s.scheme_id === schemeId ? { ...s, notes } : s)));
+  const key = scopedKey(SAVED_KEY, user);
+  const cur = lsGet<SavedScheme[]>(key, []);
+  lsSet(key, cur.map((s) => (s.scheme_id === schemeId ? { ...s, notes } : s)));
 }
 
 // ─── Assessments History ────────────────────────────────────────────────────
@@ -603,7 +605,7 @@ export async function fetchNotifications(user: User | null): Promise<UserNotific
     if (error) throw error;
     return (data ?? []) as UserNotification[];
   }
-  return lsGet<UserNotification[]>(NOTIF_KEY, []);
+  return lsGet<UserNotification[]>(scopedKey(NOTIF_KEY, user), []);
 }
 
 export async function createNotification(
