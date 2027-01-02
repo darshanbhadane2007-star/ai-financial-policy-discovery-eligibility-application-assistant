@@ -69,9 +69,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const handler = () => {
         const updated = localStorage.getItem('schemeguide_session');
         if (updated) {
-          const parsed = JSON.parse(updated) as Session;
-          setSession(parsed);
-          setUser(parsed.user);
+          try {
+            const parsed = JSON.parse(updated) as Session;
+            setSession(parsed);
+            setUser(parsed.user ?? null);
+          } catch {
+            localStorage.removeItem('schemeguide_session');
+            localStorage.removeItem('schemeguide_token');
+            setSession(null);
+            setUser(null);
+          }
         } else {
           setSession(null);
           setUser(null);
@@ -82,14 +89,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // 2. Real Supabase session listener
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.access_token) {
-        localStorage.setItem('schemeguide_token', session.access_token);
-      }
-      setLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        if (session?.access_token) {
+          localStorage.setItem('schemeguide_token', session.access_token);
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+      });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
