@@ -70,6 +70,7 @@ export function Card({
   children: ReactNode;
   as?: React.ElementType;
   interactive?: boolean;
+  type?: 'button' | 'submit' | 'reset';
 } & React.HTMLAttributes<HTMLElement>) {
   return (
     <As
