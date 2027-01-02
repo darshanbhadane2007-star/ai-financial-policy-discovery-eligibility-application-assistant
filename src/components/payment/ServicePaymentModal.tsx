@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import {
   PaymentApiError,
   approveServiceQuote,
+  claimFreeService,
   createCustomerApplication,
   createRazorpayOrder,
   formatPaiseToInr,
+  getPaymentServices,
   getPaymentStatus,
   loadRazorpayCheckoutScript,
+  previewServiceQuote,
   verifyRazorpayPayment,
+  type ComputedPricingDTO,
+  type PaymentSettingsDTO,
   type RazorpayOrderResponse,
+  type ServiceCatalogDTO,
 } from '../../lib/paymentApi';
 import type { PaymentReceipt, ServiceQuote } from '../../lib/types';
 import { useAuth } from '../../lib/context/AuthContext';
@@ -44,6 +50,14 @@ export function ServicePaymentModal({
   const { user } = useAuth();
   const [step, setStep] = useState<ModalStep>('LOADING');
   const [quote, setQuote] = useState<ServiceQuote | null>(null);
+  const [settings, setSettings] = useState<PaymentSettingsDTO | null>(null);
+  const [services, setServices] = useState<ServiceCatalogDTO[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(serviceId || 'application_assistance_standard');
+  const [pricingPreview, setPricingPreview] = useState<ComputedPricingDTO | null>(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>(undefined);
+  const [freeActivatedMsg, setFreeActivatedMsg] = useState<string | null>(null);
   const [orderDetails, setOrderDetails] = useState<RazorpayOrderResponse | null>(null);
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -62,18 +76,32 @@ export function ServicePaymentModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, step]);
 
-  // Load authoritative server-computed quote
+  // Load authoritative server-computed catalog, settings, and initial quote
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const res = await createCustomerApplication(
-          schemeId,
-          caseId,
-          `Application Assistance & Verification for ${schemeName}`,
-          serviceId
-        );
+        const catalog = await getPaymentServices();
+        const activeId =
+          catalog.services.find((s) => s.serviceId === selectedServiceId)?.serviceId ||
+          catalog.services[0]?.serviceId ||
+          selectedServiceId;
         if (mounted) {
+          setSettings(catalog.settings);
+          setServices(catalog.services);
+          setSelectedServiceId(activeId);
+        }
+        const [preview, res] = await Promise.all([
+          previewServiceQuote(activeId),
+          createCustomerApplication(
+            schemeId,
+            caseId,
+            `Application Assistance & Verification for ${schemeName}`,
+            activeId
+          ),
+        ]);
+        if (mounted) {
+          setPricingPreview(preview.pricing);
           setQuote(res.quote);
           setStep('QUOTE');
         }
@@ -91,7 +119,58 @@ export function ServicePaymentModal({
     return () => {
       mounted = false;
     };
-  }, [schemeId, schemeName, caseId, serviceId]);
+  }, [schemeId, schemeName, caseId]);
+
+  const refreshQuote = async (nextServiceId: string, nextCoupon?: string) => {
+    setCouponError(null);
+    setSubmitting(true);
+    try {
+      const preview = await previewServiceQuote(nextServiceId, nextCoupon);
+      const res = await createCustomerApplication(
+        schemeId,
+        caseId,
+        `Application Assistance & Verification for ${schemeName}`,
+        nextServiceId,
+        preview.pricing.couponCode || undefined
+      );
+      setSelectedServiceId(nextServiceId);
+      setPricingPreview(preview.pricing);
+      setQuote(res.quote);
+      setAppliedCoupon(preview.pricing.couponCode || undefined);
+    } catch (err) {
+      setCouponError(err instanceof Error ? err.message : 'Unable to apply coupon or update service.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleActivateFree = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setErrorMessage('');
+    try {
+      const res = await claimFreeService({
+        schemeId,
+        serviceId: selectedServiceId,
+        couponCode: appliedCoupon,
+      });
+      setFreeActivatedMsg(
+        res.reason === 'FREE_MODE'
+          ? 'SchemeGuide is currently in FREE MODE — your assistance request has been activated at ₹0.00.'
+          : res.reason === 'COUPON_100'
+          ? 'Your 100% discount coupon unlocked this assistance service at ₹0.00.'
+          : 'Fee waived — your assistance service has been activated at ₹0.00.'
+      );
+      setStep('SUCCESS');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Could not activate service.');
+      setStep('FAILED');
+    } finally {
+      setSubmitting(false);
+      submittingRef.current = false;
+    }
+  };
 
   const handleCheckStatus = async (paymentId?: string) => {
     const targetId = paymentId || orderDetails?.paymentId || orderDetails?.razorpayOrderId;
@@ -336,6 +415,57 @@ export function ServicePaymentModal({
               </p>
             </div>
 
+            {services.length > 1 && (
+              <div>
+                <label htmlFor="service-select" className="mb-1 block text-xs font-semibold text-ink-700">
+                  Select Optional Assistance Service
+                </label>
+                <select
+                  id="service-select"
+                  value={selectedServiceId}
+                  disabled={submitting}
+                  onChange={(e) => refreshQuote(e.target.value, appliedCoupon)}
+                  className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink"
+                >
+                  {services.map((s) => (
+                    <option key={s.serviceId} value={s.serviceId}>
+                      {s.title} — {formatPaiseToInr(s.totalPaise ?? s.basePricePaise)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {!settings?.freeMode && (
+              <div>
+                <label htmlFor="coupon-input" className="mb-1 block text-xs font-semibold text-ink-700">
+                  Coupon / Fee Waiver Code (optional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="coupon-input"
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="Enter code"
+                    className="flex-1 rounded-lg border border-line bg-canvas px-3 py-1.5 font-mono text-xs text-ink"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={submitting || !couponInput.trim()}
+                    onClick={() => refreshQuote(selectedServiceId, couponInput.trim())}
+                  >
+                    Apply
+                  </Button>
+                </div>
+                {couponError && (
+                  <p role="alert" className="mt-1 text-[11px] text-fail">{couponError}</p>
+                )}
+              </div>
+            )}
+
             <div className="rounded-lg border border-line bg-surface-sunken/40 p-4">
               <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
                 Itemized Breakdown (INR)
@@ -352,7 +482,7 @@ export function ServicePaymentModal({
                   <span>{formatPaiseToInr(quote.subtotalPaise)}</span>
                 </div>
                 <div className="flex items-center justify-between py-2 text-xs text-muted">
-                  <span>GST (18%)</span>
+                  <span>GST ({pricingPreview?.taxRatePct ?? settings?.gstRatePct ?? 18}%)</span>
                   <span>{formatPaiseToInr(quote.taxPaise)}</span>
                 </div>
                 <div className="flex items-center justify-between pt-3 text-base font-bold text-ink">
@@ -365,33 +495,49 @@ export function ServicePaymentModal({
             </div>
 
             <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950">
-              <p className="font-semibold">Independent Service Fee Notice</p>
+              <p className="font-semibold">Independent Service Fee &amp; Refund Policy</p>
               <p className="mt-0.5">
-                This is a <strong>SchemeGuide service fee</strong> paid directly to SchemeGuide for
-                document preparation and application guidance — <strong>not a government fee</strong>.
-                SchemeGuide is not affiliated with any government agency, and final approval is
-                determined solely by the respective department.
+                {settings?.legalDisclaimer || 'This is an optional SchemeGuide service fee paid directly to SchemeGuide — not a government fee. Final scheme approval is determined solely by the respective government department.'}
               </p>
+              {settings?.refundPolicy && (
+                <p className="mt-1 text-[11px] text-amber-900">{settings.refundPolicy}</p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <span className="text-[11px] text-muted">
-                Secured by Razorpay Standard Checkout (UPI, Cards, NetBanking)
+                {quote.totalPaise === 0
+                  ? 'No payment required — instant activation'
+                  : 'Secured by Razorpay Standard Checkout (UPI, Cards, NetBanking)'}
               </span>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" onClick={onClose}>
                   Cancel
                 </Button>
-                <Button
-                  onClick={handleLaunchRazorpay}
-                  disabled={submitting}
-                  className="gap-2 bg-brand text-white hover:bg-brand-600"
-                >
-                  <Icon name="check" size={16} />
-                  {submitting ? 'Starting Checkout…' : `Pay ${formatPaiseToInr(quote.totalPaise)}`}
-                </Button>
+                {quote.totalPaise === 0 ? (
+                  <Button
+                    onClick={handleActivateFree}
+                    disabled={submitting}
+                    className="gap-2 bg-brand text-white hover:bg-brand-600"
+                  >
+                    <Icon name="check" size={16} />
+                    {submitting ? 'Activating…' : 'Activate Free Service'}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleLaunchRazorpay}
+                    disabled={submitting || settings?.razorpayEnabled === false}
+                    className="gap-2 bg-brand text-white hover:bg-brand-600"
+                  >
+                    <Icon name="check" size={16} />
+                    {submitting ? 'Starting Checkout…' : `Pay ${formatPaiseToInr(quote.totalPaise)}`}
+                  </Button>
+                )}
               </div>
             </div>
+            {freeActivatedMsg && (
+              <p role="status" className="text-xs font-medium text-brand">{freeActivatedMsg}</p>
+            )}
           </div>
         )}
 
@@ -425,6 +571,28 @@ export function ServicePaymentModal({
                 Contact SchemeGuide Support
               </Link>
             </p>
+          </div>
+        )}
+
+        {step === 'SUCCESS' && !receipt && freeActivatedMsg && (
+          <div className="space-y-4 py-4 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-pass-050 text-pass">
+              <Icon name="check" size={24} />
+            </span>
+            <div>
+              <h3 id="payment-modal-title" className="text-lg font-bold text-ink">
+                Service Activated — ₹0.00
+              </h3>
+              <p className="mt-1 text-sm text-muted">{freeActivatedMsg}</p>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <Link to="/payment/history" onClick={onClose}>
+                <Button variant="secondary">View History</Button>
+              </Link>
+              <Button onClick={onClose} className="bg-brand text-white">
+                Done
+              </Button>
+            </div>
           </div>
         )}
 
