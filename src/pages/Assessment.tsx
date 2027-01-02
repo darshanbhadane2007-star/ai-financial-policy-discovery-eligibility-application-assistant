@@ -246,6 +246,7 @@ export function ExtractionReview() {
                         <div className="flex items-center gap-2">
                           <input
                             autoFocus
+                            aria-label={`Edit ${f.label}`}
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
                             className="w-full rounded-[6px] border border-brand px-2.5 py-1.5 text-sm text-ink outline-none"
