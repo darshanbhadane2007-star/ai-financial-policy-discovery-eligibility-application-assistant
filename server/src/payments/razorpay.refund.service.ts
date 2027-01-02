@@ -57,11 +57,11 @@ export async function initiateRazorpayRefund(
   }
 
   const remainingPaise = payment.amountPaise - (payment.refundedAmountPaise || 0);
-  const amountPaise = input.amountPaise !== undefined ? Math.floor(Number(input.amountPaise)) : remainingPaise;
-
-  if (!Number.isInteger(amountPaise) || amountPaise <= 0) {
+  const rawAmount = input.amountPaise !== undefined ? Number(input.amountPaise) : remainingPaise;
+  if (!Number.isFinite(rawAmount) || !Number.isInteger(rawAmount) || rawAmount <= 0) {
     throw new PaymentError('Refund amount must be a positive integer in paise', 400, 'INVALID_REFUND_AMOUNT');
   }
+  const amountPaise = rawAmount;
   if (amountPaise > remainingPaise) {
     throw new PaymentError(
       `Refund amount (${amountPaise} paise) exceeds remaining refundable amount (${remainingPaise} paise)`,
